@@ -22,6 +22,11 @@ function tpExport(checked, only){
 function tpDepthGate(anyway, go, only){
   if (!camReady()){ go(); return; }
   var chosen = tpList().filter(function (tp) { return tpForJob(tp, only); });
+  var go0 = go, loose = chosen.filter(function (tp) { return tpTabsBunched(tp); });
+  if (loose.length) go = function () {
+    uiDialog({title: 'Check the tabs', body: loose.map(function (tp) { return '• ' + tp.name + ': ' + tpTabsBunched(tp) + '.'; }).join('\n'), ok: anyway, danger: true})
+      .then(function (ok) { if (ok) go0(); });
+  };
   var broken = chosen.filter(function (tp) { return tpExprProblem(tp); });
   if (broken.length){
     uiDialog({title: 'Parameters can’t be worked out', note: true,

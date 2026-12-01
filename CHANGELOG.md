@@ -1529,6 +1529,28 @@ The controller is the authority on the machine, so anything it reports is used r
 
 ## 454 Design
 
+### 0.171.0 — tabs stay with their shapes, and a shape left behind is said **(machine)**
+Found 2026-12-01, looking into Clint's letter Q, cut with its inner outline 1" out of place. The G-code was right: only
+the outer outline had been selected when it was centred in the material. Looking turned up faults in the tabs.
+- **Tabs and start points stay with their shapes.** A tab was a point on the sheet, and the cut took the nearest point on
+  the outline to it. Move the shape and its tabs slid (about 26 mm on the Q, moved 1"), and a shape moved well away had
+  all of them at one corner as a single tab, with no warning, which could let the part loose. Now where on the outline a
+  tab sits is kept too (`tabAt`), and where it is now worked out from that and the shape as it is (`tab-follow.js`): moved,
+  turned, mirrored or resized, by whatever does it. A cut's start point had the same fault (moving XY zero left it behind).
+  Rectangles and circles remember being turned or mirrored if their tabs were placed (`turn`).
+- **Drawings saved before this** get their tabs' places when opened, from where they'd have been cut. If a shape had been
+  moved after its tabs were placed, a message names the toolpath to check. Two of Clint's drawings had that.
+- **Groups and text: each outline gets its own tabs.** Every outline was given all of the shape's tabs, each at its nearest
+  point, so stray ones crowded its corners. And a group's tabs made by themselves (from a toolpath with only a count) all
+  went on its last outline. An outline with none of its own still gets the stray ones (a stray tab holds, none doesn't).
+- **Tabs that run together**, and an outline in a group with none of its own, are noted on the toolpath's card, and Save
+  G-code and Preview in 454 Control ask first.
+- **A shape left behind is said.** Align, the Selection box and the resize handles say when a closed shape inside one that
+  changed didn't change with it, with a button that brings it along (`left-behind.js`). Nothing moves unless it's pressed.
+- **An SVG dropped in is vectors.** One given a picture's type, as browsers give it, opened Trace image instead.
+Checked on Clint's 23 saved profile toolpaths: the same moves as before, but for rounding (under 0.001 mm) on the two whose
+tabs had slid. (tests tab-follow.test.mjs, left-behind.test.mjs)
+
 ### 0.170.0 — the tools in a ribbon across the top
 Clint, 2026-11-21: "rethink the drawing tools UI ... a floating bar with sections like Fusion and some other CAD
 programs have", with tabs, foldable; after trying a clickable mock-up he chose names under the icons. The left

@@ -290,10 +290,11 @@ function draw(){
     var cutCol = UICFG.colors && UICFG.colors.tp ? dispCol('tp') : THEME.accent;
     function drawTabs(tp, strong){
       if (!tp.tabsOn || !tp.tabPts) return;
+      var tabsNow = tpTabsNow(tp);
       ctx.save();
       tp.ents.forEach(function (id) {
         if (!entById(id)) return;                          // its shape was deleted: nothing to hold
-        (tp.tabPts[id] || []).forEach(function (pt) {
+        (tabsNow[id] || []).forEach(function (pt) {
           var c = w2s(pt[0], pt[1]), r = Math.max(4, (tp.tabLen || 4) / 2 * VIEW.scale);
           ctx.beginPath();
           ctx.fillStyle = strong ? THEME.accent : accentRGBA(.55);
@@ -308,9 +309,10 @@ function draw(){
     // Where a profile's cut starts, if chosen: a ring with a dot, on the outline
     function drawStarts(tp, strong){
       if (!tp.startPts || !(tp.side === 'inside' || tp.side === 'outside' || tp.side === 'on')) return;
+      var startsNow = tpStartsNow(tp);
       ctx.save();
       tp.ents.forEach(function (id) {
-        var pt = tp.startPts[id]; if (!pt) return;
+        var pt = startsNow[id]; if (!pt) return;
         var c = w2s(pt[0], pt[1]);
         ctx.beginPath(); ctx.arc(c.x, c.y, 7, 0, Math.PI * 2);
         ctx.fillStyle = THEME.theme === 'light' ? '#fff' : '#14181d'; ctx.fill();

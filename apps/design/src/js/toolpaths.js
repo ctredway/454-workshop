@@ -23,7 +23,8 @@ function tpSignature(ids){
   }).join('|');
 }
 function tpOutlines(ids){ return tpOutlinesById(ids).map(function (o) { return o.loop; }); }
-function tpOutlinesById(ids){
+// turned: rectangles and circles as they've been turned and mirrored, for where tabs are (tab-follow.js)
+function tpOutlinesById(ids, turned){
   var out = [];
   // A group's outlines, and text's letters, all belong to the group or text as picked: a traced
   // logo or a word is one shape to a toolpath. (Toolpaths used to see neither, so a pocket or
@@ -33,7 +34,8 @@ function tpOutlinesById(ids){
     if (e.t === 'group'){ e.ents.forEach(function (c) { collect(c, id); }); return; }
     if (e.t === 'text'){ var tc = textToCurves(e); if (tc) collect(tc, id); return; }
     var pts = null;
-    if (e.t === 'circle') pts = Geom.circlePoints(e.cx, e.cy, e.r, 0.01);
+    if (turned && e.turn && (e.t === 'circle' || e.t === 'rect')) pts = tabTurned(e);
+    else if (e.t === 'circle') pts = Geom.circlePoints(e.cx, e.cy, e.r, 0.01);
     else if (e.t === 'rect') pts = [[e.x,e.y],[e.x+e.w,e.y],[e.x+e.w,e.y+e.h],[e.x,e.y+e.h]];
     else if (e.t === 'poly' && e.closed) pts = e.pts.map(function (q) { return [q[0], q[1]]; });
     else if (e.t === 'path' && e.closed) pts = tessPath(e, 0.01).map(function (q) { return [q[0], q[1]]; });

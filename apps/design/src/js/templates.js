@@ -5,7 +5,7 @@
 //   {kind: '454-toolpath-template', version: 1, design: '0.108.0', toolpaths: [{layers: ['Cut out'], ...settings}]}
 var TPL_KIND = '454-toolpath-template';
 // What a template doesn't keep: which shapes, where the tabs sat on them, and everything worked out from them
-var TPL_DROP = ['id', 'ents', 'tabPts', 'startPts', 'past', 'moves', 'sheet', 'sig', 'warning', 'rasterLines', 'vcNote', 'vcFlat', 'vcDepth',
+var TPL_DROP = ['id', 'ents', 'tabPts', 'startPts', 'tabAt', 'startAt', 'past', 'moves', 'sheet', 'sig', 'warning', 'rasterLines', 'vcNote', 'vcFlat', 'vcDepth',
                 'rings', 'restRuns', 'vcFloor', 'islands', 'holes', 'foundBy', 'hidden', 'vcFrom', 'restFrom', 'group'];
 
 // The template for the toolpaths on this sheet: each one's settings and the names of its shapes' layers
@@ -53,7 +53,7 @@ function tplMakeToolpaths(plan){
     if (p.skip){ ids.push(null); return; }
     var tp = JSON.parse(JSON.stringify(p.t));
     delete tp.layers; delete tp.restAfter;
-    tp.id = tpNewId(); tp.ents = p.ents.slice(); tp.tabPts = {}; tp.hidden = false;
+    tp.id = tpNewId(); tp.ents = p.ents.slice(); tp.tabPts = {}; delete tp.tabAt; delete tp.startAt; tp.hidden = false;
     tp.toolChosen = true;                                      // chosen when the template was made
     if (tp.toolId && !libTool(tp.toolId)) delete tp.toolId;    // not in this library: the size alone
     if (p.t.restAfter !== undefined) tp.restFrom = ids[p.t.restAfter];

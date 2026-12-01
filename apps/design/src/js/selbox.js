@@ -55,6 +55,7 @@ function selBoxDo(field, v, o){
   var b = selBBox();
   if (!b) return false;
   var p = selBoxPoint(b, o.anchor), w = b.x1 - b.x0, h = b.y1 - b.y0;
+  var was = field === 'r' ? null : leftBefore();                    // left-behind.js
   var recipe = function () { histRecipe({op: 'selbox', ids: histIdsOf(SEL), field: field, v: v, anchor: o.anchor, lock: o.lock}); };
   if (field === 'x' || field === 'y'){
     var dx = field === 'x' ? v - p.x : 0, dy = field === 'y' ? v - p.y : 0;
@@ -86,6 +87,7 @@ function selBoxDo(field, v, o){
   } else return false;
   HANDLES.pivot = null;
   persist(); draw();
+  if (field !== 'r') leftAfter(was);
   return true;
 }
 function selBoxWire(){

@@ -51,6 +51,7 @@ function tpDoneReuse(tp){
 // a promise, resolved at once if nothing needed working out.
 function tpRebuildAll(){
   if (!DOC.toolpaths || !DOC.toolpaths.length || !(typeof camReady === 'function' && camReady())) return Promise.resolve();
+  tpTabsPlaceAll();                     // (a drawing saved before tabs kept their places: tab-follow.js)
   var need = DOC.toolpaths.filter(function (tp) { return !tpDoneReuse(tp); });
   if (!need.length) return Promise.resolve();
   if (typeof busyRun !== 'function'){ need.forEach(function (tp) { tpGenerate(tp); }); return Promise.resolve(); }

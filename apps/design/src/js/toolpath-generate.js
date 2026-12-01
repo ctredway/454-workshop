@@ -44,11 +44,12 @@ function tpDrillPoints(ids){
 function tpEnsureTabs(tp){
   if (!tp.tabsOn || tp.tabPts) return;
   tp.tabPts = {};
-  tpOutlinesById(tp.ents).forEach(function (o) { tp.tabPts[o.id] = Cam.evenTabPoints(o.loop, tp.tabCount || 4); });
+  tpAddEvenTabs(tp, tp.tabCount || 4);                  // (a group's or text's every outline: it was only the last one's)
 }
 // The "add evenly" helper: adds to what is there, one batch per shape.
 function tpAddEvenTabs(tp, n){
   tp.tabPts = tp.tabPts || {};
+  tpTabsSettle(tp);                                      // or one put where another was before its shape moved would be taken for it
   tpOutlinesById(tp.ents).forEach(function (o) {
     tp.tabPts[o.id] = (tp.tabPts[o.id] || []).concat(Cam.evenTabPoints(o.loop, n));
   });
@@ -68,6 +69,8 @@ function tpRamp(tp){ return tp.rampOff ? 0 : (tp.rampLen > 0 ? tp.rampLen : tpRa
 // Build (or rebuild) the moves for one toolpath, then check how deep they really go (tpPastMaterial): every
 // toolpath that's made or recalculated is checked, however its depth was set.
 function tpGenerate(tp){
+  tpEnsureTabs(tp);
+  tpTabsPlace(tp);                                        // where on its shapes each tab and start point is (tab-follow.js)
   tpGenerateMoves(tp);
   tp.past = camReady() ? tpPastMaterial(tp) : null;
   if (typeof tpDoneKeep === 'function') tpDoneKeep(tp);   // kept, so undo can have it back without working it out
@@ -227,13 +230,16 @@ function tpGenerateMoves(tp){
     tp.sig = tpSignature(tp.ents) + tpStockSig(tp);
     return tp;
   }
-  var loops = tpOrderLoops(tpOutlinesById(tp.ents));
+  var loops = tpOutlinesById(tp.ents), nth = {};
+  loops.forEach(function (o) { o.n = nth[o.id] = (nth[o.id] === undefined ? -1 : nth[o.id]) + 1; });   // which of its shape's outlines
+  loops = tpOrderLoops(loops);
   var moves = [], warn = null;
   if (tp.tabsOn === undefined) tp.tabsOn = tp.tabCount > 0;         // older toolpaths
   tpEnsureTabs(tp);
-  var starts = tpStartLoops(tp, loops);
+  tpTabsPlace(tp);
+  var starts = tpStartLoops(tp, loops), tabsNow = tp.tabsOn && tp.tabPts ? tpTabsByOutline(tp) : null;
   loops.forEach(function (o, li) {
-    var pts = tp.tabsOn && tp.tabPts ? tp.tabPts[o.id] : null;
+    var pts = tabsNow && tabsNow[o.id] ? tabsNow[o.id].cut[o.n] : null;
     var res = Cam.profile({
       outline: o.loop, side: tp.side, toolDia: tp.dia, depth: tpDepth(tp), passDepth: tp.step, z0: tpSurface(),
       stepFinal: tp.allowance || 0, finishPass: !!tp.finishPass,
@@ -247,7 +253,8 @@ function tpGenerateMoves(tp){
     res.moves.forEach(function (m) { moves.push(m); });
   });
   tp.moves = tpHops(tp, moves);
-  tp.warning = loops.length ? warn : 'nothing to cut: pick closed shapes';
+  var bunched = tpTabsBunched(tp);
+  tp.warning = !loops.length ? 'nothing to cut: pick closed shapes' : bunched && warn ? bunched + '. Also: ' + warn : bunched || warn;
   tp.sig = tpSignature(tp.ents) + tpStockSig(tp);
   return tp;
 }
@@ -279,9 +286,10 @@ function tpOrderLoops(loops){
 function tpStartLoops(tp, loops){
   var out = [];
   if (!tp.startPts) return out;
+  var startsNow = tpStartsNow(tp);
   var near = {};                                          // for each shape: its outline nearest its start point
   loops.forEach(function (o, li) {
-    var p = tp.startPts[o.id]; if (!p) return;
+    var p = startsNow[o.id]; if (!p) return;
     var d = Infinity, n = o.loop.length;
     for (var k = 0; k < n; k++){
       var a = o.loop[k], b = o.loop[(k + 1) % n], q = Geom.closestOnSeg(p[0], p[1], a[0], a[1], b[0], b[1]);
@@ -289,7 +297,7 @@ function tpStartLoops(tp, loops){
     }
     if (!near[o.id] || d < near[o.id].d) near[o.id] = {d: d, li: li};
   });
-  Object.keys(near).forEach(function (id) { out[near[id].li] = tp.startPts[id]; });
+  Object.keys(near).forEach(function (id) { out[near[id].li] = startsNow[id]; });
   return out;
 }
 function tpStale(tp){ return tp.sig !== tpSignature(tp.ents) + tpStockSig(tp); }

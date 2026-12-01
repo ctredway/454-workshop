@@ -1482,7 +1482,7 @@
 </script>
 <script>
 'use strict';
-var DESIGN_VERSION = '0.170.0'; // bump on every build — shown in the header
+var DESIGN_VERSION = '0.171.0'; // bump on every build — shown in the header
 /* ============================================================
    454 Design — geometry model
    Entities: {t:'line',x1,y1,x2,y2} {t:'circle',cx,cy,r}
@@ -2463,9 +2463,6 @@ function setJobOrigin(o){
     DOC.ents.forEach(function (e) { moveEntity(e, dx, dy); });
     DOC.guides.forEach(function (g) { if (g.t === 'gline') g.c += g.a * dx + g.b * dy; });
     (DOC.images || []).forEach(function (im) { im.x += dx; im.y += dy; });   // reference images stay under their outlines
-    tpList().forEach(function (tp) {
-      Object.keys(tp.tabPts || {}).forEach(function (k) { tp.tabPts[k] = tp.tabPts[k].map(function (q) { return [q[0] + dx, q[1] + dy]; }); });
-    });
     if (typeof tpRebuildAll === 'function') tpRebuildAll();
   }
   syncStockUI(); persist(); renderToolpathPanel(); fitStock();   // the material just changed: show it
@@ -2784,6 +2781,7 @@ function tpDoneReuse(tp){
 // a promise, resolved at once if nothing needed working out.
 function tpRebuildAll(){
   if (!DOC.toolpaths || !DOC.toolpaths.length || !(typeof camReady === 'function' && camReady())) return Promise.resolve();
+  tpTabsPlaceAll();                     // (a drawing saved before tabs kept their places: tab-follow.js)
   var need = DOC.toolpaths.filter(function (tp) { return !tpDoneReuse(tp); });
   if (!need.length) return Promise.resolve();
   if (typeof busyRun !== 'function'){ need.forEach(function (tp) { tpGenerate(tp); }); return Promise.resolve(); }
@@ -5357,6 +5355,7 @@ function selBoxDo(field, v, o){
   var b = selBBox();
   if (!b) return false;
   var p = selBoxPoint(b, o.anchor), w = b.x1 - b.x0, h = b.y1 - b.y0;
+  var was = field === 'r' ? null : leftBefore();                    // left-behind.js
   var recipe = function () { histRecipe({op: 'selbox', ids: histIdsOf(SEL), field: field, v: v, anchor: o.anchor, lock: o.lock}); };
   if (field === 'x' || field === 'y'){
     var dx = field === 'x' ? v - p.x : 0, dy = field === 'y' ? v - p.y : 0;
@@ -5388,6 +5387,7 @@ function selBoxDo(field, v, o){
   } else return false;
   HANDLES.pivot = null;
   persist(); draw();
+  if (field !== 'r') leftAfter(was);
   return true;
 }
 function selBoxWire(){
@@ -5811,7 +5811,8 @@ function tpSignature(ids){
   }).join('|');
 }
 function tpOutlines(ids){ return tpOutlinesById(ids).map(function (o) { return o.loop; }); }
-function tpOutlinesById(ids){
+// turned: rectangles and circles as they've been turned and mirrored, for where tabs are (tab-follow.js)
+function tpOutlinesById(ids, turned){
   var out = [];
   // A group's outlines, and text's letters, all belong to the group or text as picked: a traced
   // logo or a word is one shape to a toolpath. (Toolpaths used to see neither, so a pocket or
@@ -5821,7 +5822,8 @@ function tpOutlinesById(ids){
     if (e.t === 'group'){ e.ents.forEach(function (c) { collect(c, id); }); return; }
     if (e.t === 'text'){ var tc = textToCurves(e); if (tc) collect(tc, id); return; }
     var pts = null;
-    if (e.t === 'circle') pts = Geom.circlePoints(e.cx, e.cy, e.r, 0.01);
+    if (turned && e.turn && (e.t === 'circle' || e.t === 'rect')) pts = tabTurned(e);
+    else if (e.t === 'circle') pts = Geom.circlePoints(e.cx, e.cy, e.r, 0.01);
     else if (e.t === 'rect') pts = [[e.x,e.y],[e.x+e.w,e.y],[e.x+e.w,e.y+e.h],[e.x,e.y+e.h]];
     else if (e.t === 'poly' && e.closed) pts = e.pts.map(function (q) { return [q[0], q[1]]; });
     else if (e.t === 'path' && e.closed) pts = tessPath(e, 0.01).map(function (q) { return [q[0], q[1]]; });
@@ -6145,11 +6147,12 @@ function tpDrillPoints(ids){
 function tpEnsureTabs(tp){
   if (!tp.tabsOn || tp.tabPts) return;
   tp.tabPts = {};
-  tpOutlinesById(tp.ents).forEach(function (o) { tp.tabPts[o.id] = Cam.evenTabPoints(o.loop, tp.tabCount || 4); });
+  tpAddEvenTabs(tp, tp.tabCount || 4);                  // (a group's or text's every outline: it was only the last one's)
 }
 // The "add evenly" helper: adds to what is there, one batch per shape.
 function tpAddEvenTabs(tp, n){
   tp.tabPts = tp.tabPts || {};
+  tpTabsSettle(tp);                                      // or one put where another was before its shape moved would be taken for it
   tpOutlinesById(tp.ents).forEach(function (o) {
     tp.tabPts[o.id] = (tp.tabPts[o.id] || []).concat(Cam.evenTabPoints(o.loop, n));
   });
@@ -6169,6 +6172,8 @@ function tpRamp(tp){ return tp.rampOff ? 0 : (tp.rampLen > 0 ? tp.rampLen : tpRa
 // Build (or rebuild) the moves for one toolpath, then check how deep they really go (tpPastMaterial): every
 // toolpath that's made or recalculated is checked, however its depth was set.
 function tpGenerate(tp){
+  tpEnsureTabs(tp);
+  tpTabsPlace(tp);                                        // where on its shapes each tab and start point is (tab-follow.js)
   tpGenerateMoves(tp);
   tp.past = camReady() ? tpPastMaterial(tp) : null;
   if (typeof tpDoneKeep === 'function') tpDoneKeep(tp);   // kept, so undo can have it back without working it out
@@ -6328,13 +6333,16 @@ function tpGenerateMoves(tp){
     tp.sig = tpSignature(tp.ents) + tpStockSig(tp);
     return tp;
   }
-  var loops = tpOrderLoops(tpOutlinesById(tp.ents));
+  var loops = tpOutlinesById(tp.ents), nth = {};
+  loops.forEach(function (o) { o.n = nth[o.id] = (nth[o.id] === undefined ? -1 : nth[o.id]) + 1; });   // which of its shape's outlines
+  loops = tpOrderLoops(loops);
   var moves = [], warn = null;
   if (tp.tabsOn === undefined) tp.tabsOn = tp.tabCount > 0;         // older toolpaths
   tpEnsureTabs(tp);
-  var starts = tpStartLoops(tp, loops);
+  tpTabsPlace(tp);
+  var starts = tpStartLoops(tp, loops), tabsNow = tp.tabsOn && tp.tabPts ? tpTabsByOutline(tp) : null;
   loops.forEach(function (o, li) {
-    var pts = tp.tabsOn && tp.tabPts ? tp.tabPts[o.id] : null;
+    var pts = tabsNow && tabsNow[o.id] ? tabsNow[o.id].cut[o.n] : null;
     var res = Cam.profile({
       outline: o.loop, side: tp.side, toolDia: tp.dia, depth: tpDepth(tp), passDepth: tp.step, z0: tpSurface(),
       stepFinal: tp.allowance || 0, finishPass: !!tp.finishPass,
@@ -6348,7 +6356,8 @@ function tpGenerateMoves(tp){
     res.moves.forEach(function (m) { moves.push(m); });
   });
   tp.moves = tpHops(tp, moves);
-  tp.warning = loops.length ? warn : 'nothing to cut: pick closed shapes';
+  var bunched = tpTabsBunched(tp);
+  tp.warning = !loops.length ? 'nothing to cut: pick closed shapes' : bunched && warn ? bunched + '. Also: ' + warn : bunched || warn;
   tp.sig = tpSignature(tp.ents) + tpStockSig(tp);
   return tp;
 }
@@ -6380,9 +6389,10 @@ function tpOrderLoops(loops){
 function tpStartLoops(tp, loops){
   var out = [];
   if (!tp.startPts) return out;
+  var startsNow = tpStartsNow(tp);
   var near = {};                                          // for each shape: its outline nearest its start point
   loops.forEach(function (o, li) {
-    var p = tp.startPts[o.id]; if (!p) return;
+    var p = startsNow[o.id]; if (!p) return;
     var d = Infinity, n = o.loop.length;
     for (var k = 0; k < n; k++){
       var a = o.loop[k], b = o.loop[(k + 1) % n], q = Geom.closestOnSeg(p[0], p[1], a[0], a[1], b[0], b[1]);
@@ -6390,7 +6400,7 @@ function tpStartLoops(tp, loops){
     }
     if (!near[o.id] || d < near[o.id].d) near[o.id] = {d: d, li: li};
   });
-  Object.keys(near).forEach(function (id) { out[near[id].li] = tp.startPts[id]; });
+  Object.keys(near).forEach(function (id) { out[near[id].li] = startsNow[id]; });
   return out;
 }
 function tpStale(tp){ return tp.sig !== tpSignature(tp.ents) + tpStockSig(tp); }
@@ -6475,6 +6485,318 @@ function tpStockSig(tp){                              // what makes a through-cu
          (vc ? '|c' + [vc.id, vc.dia, vc.allowance || 0].join(',') : '') + tpHopSig(tp);
 }
 
+/* ---------------- tabs and start points stay with their shapes ----------------
+   A tab is placed at a point on a shape's outline (tp.tabPts), and so is the point a cut starts at (tp.startPts).
+   Beside each is kept where on the outline that point was (tp.tabAt, tp.startAt): which of the shape's outlines,
+   which of its edges, how far along the edge, and how far round the whole outline. Where a tab is NOW is worked
+   out from that and the shape as it is now, whenever it's needed, so whatever moved the shape (a drag, Align, a
+   dimension, a parameter, a step changed on the History bar) its tabs are still where they were on it.
+
+   They used to be points on the sheet, and the cut took the nearest point on the outline to each: tabs slid along a
+   shape that moved, and all came to one corner of a shape moved well away, which could let the part loose
+   (found 2026-12-01, from Clint's letter Q).
+
+   A place is [x, y, outline, edge, along, round, edges]. x, y is the point it's for: a point that has no place, or
+   another point's, is given one on the outline as it is then (a drawing saved before this; a tab just clicked). */
+var TAB_ON = 0.01;                                        // mm: a point this near an outline is on it
+
+// The nearest place to a point on these outlines (a shape's: loops), or null
+function tabPlaceOf(pt, loops){
+  var best = null;
+  loops.forEach(function (loop, l) {
+    var n = loop.length;
+    for (var k = 0; k < n; k++){
+      var a = loop[k], b = loop[(k + 1) % n], q = Geom.closestOnSeg(pt[0], pt[1], a[0], a[1], b[0], b[1]);
+      var d = Math.hypot(q[0] - pt[0], q[1] - pt[1]);
+      if (!best || d < best.d - 1e-12) best = {d: d, l: l, k: k, q: q};
+    }
+  });
+  if (!best) return null;
+  var lp = loops[best.l], A = lp[best.k], B = lp[(best.k + 1) % lp.length], len = Math.hypot(B[0] - A[0], B[1] - A[1]);
+  var t = len > 0 ? Math.min(1, Math.hypot(best.q[0] - A[0], best.q[1] - A[1]) / len) : 0, run = 0, all = 0;
+  for (var i = 0; i < lp.length; i++){
+    var s = Math.hypot(lp[(i + 1) % lp.length][0] - lp[i][0], lp[(i + 1) % lp.length][1] - lp[i][1]);
+    if (i < best.k) run += s;
+    all += s;
+  }
+  return {at: [pt[0], pt[1], best.l, best.k, t, all > 0 ? (run + t * len) / all : 0, lp.length], d: best.d, q: best.q, s: run + t * len, L: all};
+}
+// Where that place is on the outlines as they are now. An outline with as many edges as it had: the same distance
+// along the same edge. One with more or fewer (a circle resized, a corner filleted): where it was, if that's still
+// on the outline, or as far round it.
+function tabPointNow(at, loops){
+  var lp = loops[at[2]];
+  if (!lp) return [at[0], at[1]];
+  var n = lp.length;
+  if (n === at[6]){
+    var a = lp[at[3]], b = lp[(at[3] + 1) % n];
+    var p = [a[0] + (b[0] - a[0]) * at[4], a[1] + (b[1] - a[1]) * at[4]];
+    return Math.hypot(p[0] - at[0], p[1] - at[1]) < 1e-9 ? [at[0], at[1]] : p;      // not moved: exactly where it was put
+  }
+  var here = tabPlaceOf([at[0], at[1]], [lp]);
+  if (here && here.d <= TAB_ON) return [at[0], at[1]];
+  var all = 0;
+  for (var i = 0; i < n; i++) all += Math.hypot(lp[(i + 1) % n][0] - lp[i][0], lp[(i + 1) % n][1] - lp[i][1]);
+  var r = Cam.pointAt(lp, all * at[5]);
+  return [r[0], r[1]];
+}
+// The shapes' outlines, by shape. Drawing asks for them every frame, so the last few are kept until a shape changes.
+// (None found isn't kept: text has no outlines until its font has loaded.)
+var TAB_LOOPS = {}, TAB_LOOPS_KEYS = [];
+// Every toolpath's tabs given their places, when a drawing is opened. One saved before tabs stayed with their shapes can
+// have tabs well off them: they're cut at the nearest points, as they always were, so say which to look at.
+function tpTabsPlaceAll(){
+  var slid = (DOC.toolpaths || []).filter(function (tp) { return tpTabsPlace(tp) > 1; }).map(function (tp) { return '“' + tp.name + '”'; });
+  if (slid.length) toast('warn', 'Check the tabs on ' + (slid.length === 1 ? slid[0] : slid.length + ' toolpaths'),
+    (slid.length === 1 ? 'Its' : slid.join(', ') + ': their') + ' shapes were moved after the tabs were placed, in an earlier version, so the tabs aren’t where you put them. ' +
+    'Edit the toolpath, press Clear, then add its tabs again.');
+  return slid;
+}
+function tabLoops(ents){
+  var key = ents.join(',') + ' # ' + tpSignature(ents), by = TAB_LOOPS[key];
+  if (by) return by;
+  by = {};
+  tpOutlinesById(ents, true).forEach(function (o) { (by[o.id] || (by[o.id] = [])).push(o.loop); });
+  if (ents.every(function (id) { return by[id]; })){
+    TAB_LOOPS[key] = by; TAB_LOOPS_KEYS.push(key);
+    if (TAB_LOOPS_KEYS.length > 40) delete TAB_LOOPS[TAB_LOOPS_KEYS.shift()];
+  }
+  return by;
+}
+// Give every tab and start point that has no place one, on the shapes as they are now. The toolpath's own lists are
+// left alone, and the places are new objects: a copy of a toolpath doesn't share them. Returns how far from its shape the
+// furthest tab given a place was, in mm: more than a little, and the shape was moved after the tab was placed.
+function tpTabsPlace(tp){
+  if (!camReady() || !tp || !tp.ents || !(tp.tabPts || tp.startPts)) return 0;
+  var by = null, far = 0;
+  function loopsOf(id){ if (!by) by = tabLoops(tp.ents); return by[id]; }
+  function place(pt, at, id){
+    if (at && at[0] === pt[0] && at[1] === pt[1]) return at;
+    var loops = loopsOf(id), p = loops ? tabPlaceOf(pt, loops) : null;
+    if (p && p.d > far) far = p.d;
+    return p ? p.at : null;
+  }
+  var any = {tabs: false, starts: false}, tabs = {}, starts = {};
+  Object.keys(tp.tabPts || {}).forEach(function (id) {
+    var list = tp.tabPts[id], old = (tp.tabAt && tp.tabAt[id]) || [];
+    if (!list || !list.length) return;
+    any.tabs = true;
+    tabs[id] = list.map(function (pt) {
+      var mine = old.filter(function (a) { return a && a[0] === pt[0] && a[1] === pt[1]; })[0];
+      return place(pt, mine, id);
+    });
+  });
+  Object.keys(tp.startPts || {}).forEach(function (id) {
+    if (!tp.startPts[id]) return;
+    any.starts = true;
+    starts[id] = place(tp.startPts[id], tp.startAt && tp.startAt[id], id);
+  });
+  if (any.tabs) tp.tabAt = tabs; else delete tp.tabAt;
+  if (any.starts) tp.startAt = starts; else delete tp.startAt;
+  return tp.tabsOn && any.tabs ? far : 0;
+}
+// Where the tabs, and the start points, are now: {id: [[x, y], ...]} and {id: [x, y]}
+function tpTabsNow(tp){
+  var out = {}, by = tp.tabAt && camReady() ? tabLoops(tp.ents) : null;
+  Object.keys(tp.tabPts || {}).forEach(function (id) {
+    var at = (tp.tabAt && tp.tabAt[id]) || [];
+    out[id] = (tp.tabPts[id] || []).map(function (pt) {
+      var a = at.filter(function (q) { return q && q[0] === pt[0] && q[1] === pt[1]; })[0];
+      return a && by && by[id] ? tabPointNow(a, by[id]) : [pt[0], pt[1]];
+    });
+  });
+  return out;
+}
+function tpStartsNow(tp){
+  var out = {}, by = tp.startAt && camReady() ? tabLoops(tp.ents) : null;
+  Object.keys(tp.startPts || {}).forEach(function (id) {
+    var pt = tp.startPts[id], a = tp.startAt && tp.startAt[id];
+    if (pt) out[id] = a && by && by[id] && a[0] === pt[0] && a[1] === pt[1] ? tabPointNow(a, by[id]) : [pt[0], pt[1]];
+  });
+  return out;
+}
+// The tabs to cut on each of a shape's outlines, by shape: {cut: a list for each outline, bare: how many outlines have
+// none of their own}. A group's or text's outlines are one shape to a toolpath, and each outline gets only the tabs
+// placed on it. (Every outline used to get them all, each at its nearest point: stray tabs crowded at its corners.)
+// An outline with none of its own still gets them all, as before: a stray tab holds, no tab doesn't. Its card says so.
+function tpTabsByOutline(tp){
+  var by = tabLoops(tp.ents), now = tpTabsNow(tp), out = {};
+  Object.keys(now).forEach(function (id) {
+    var loops = by[id];
+    if (!loops || !now[id].length) return;
+    var own = loops.map(function () { return []; });
+    now[id].forEach(function (pt) { var p = tabPlaceOf(pt, loops); if (p) own[p.at[2]].push(pt); });
+    var bare = 0;
+    out[id] = {cut: own.map(function (list) { if (list.length) return list; bare++; return now[id]; })};
+    out[id].bare = bare;
+  });
+  return out;
+}
+/* A rectangle given a quarter turn, or mirrored, is still a rectangle, and a circle always a circle: nothing in the
+   shape says it was turned, so its tabs would stay on the same side of the sheet. One whose tabs or start point were
+   placed keeps that: e.turn = [a, d]. A rectangle's corner k (from the bottom left, anticlockwise) is now where corner
+   a + d*k would be; a circle's point at angle t is now at a + d*t. d is -1 once mirrored. */
+function tabTurnWanted(e){
+  if (!e || !e._id) return false;
+  return (DOC.toolpaths || []).some(function (tp) {
+    return tp.ents && tp.ents.indexOf(e._id) >= 0 && !!((tp.tabPts && tp.tabPts[e._id] && tp.tabPts[e._id].length) || (tp.startPts && tp.startPts[e._id]));
+  });
+}
+function tabTurnSet(e, a, d){
+  if (e.t === 'rect') a = ((Math.round(a) % 4) + 4) % 4;
+  else { a = a % (2 * Math.PI); if (Math.abs(a) < 1e-12) a = 0; }
+  if (a === 0 && d === 1) delete e.turn; else e.turn = [a, d];
+}
+function tabTurnRotate(e, ang, marked){
+  if (!(e.t === 'rect' || e.t === 'circle') || !(marked || e.turn)) return;
+  var t = e.turn || [0, 1];
+  if (e.t === 'circle'){ tabTurnSet(e, t[0] + ang, t[1]); return; }
+  var q = ang / (Math.PI / 2);
+  if (Math.abs(Math.sin(ang)) < 1e-9 || Math.abs(Math.cos(ang)) < 1e-9) tabTurnSet(e, t[0] + Math.round(q), t[1]);   // any other angle: it becomes an outline
+}
+function tabTurnMirror(e, ux, uy, marked){
+  if (!(e.t === 'rect' || e.t === 'circle') || !(marked || e.turn)) return;
+  var t = e.turn || [0, 1];
+  if (e.t === 'circle') tabTurnSet(e, 2 * Math.atan2(uy, ux) - t[0], -t[1]);
+  else if (Math.abs(ux) < 1e-9) tabTurnSet(e, 1 - t[0], -t[1]);
+  else if (Math.abs(uy) < 1e-9) tabTurnSet(e, 3 - t[0], -t[1]);
+}
+// A rectangle's corners, the first one first; for one about to become an outline, which then needs no turn of its own
+function tabTurnCorners(e){
+  var c = tabTurned(e);
+  delete e.turn;
+  return c;
+}
+function tabTurned(e){
+  var t = e.turn || [0, 1];
+  if (e.t === 'circle'){
+    return Geom.circlePoints(e.cx, e.cy, e.r, 0.01).map(function (p) {
+      var a = t[0] + t[1] * Math.atan2(p[1] - e.cy, p[0] - e.cx);
+      return [e.cx + e.r * Math.cos(a), e.cy + e.r * Math.sin(a)];
+    });
+  }
+  var c = [[e.x, e.y], [e.x + e.w, e.y], [e.x + e.w, e.y + e.h], [e.x, e.y + e.h]];
+  return [0, 1, 2, 3].map(function (k) { return c[(((t[0] + t[1] * k) % 4) + 4) % 4]; });
+}
+// For the toolpath editor's working copy: its tabs written down where they are now, so they can be clicked and added to
+function tpTabsSettle(tp){
+  if (!camReady() || !tp || !tp.ents) return;
+  tpTabsPlace(tp);
+  if (tp.tabPts) tp.tabPts = tpTabsNow(tp);
+  if (tp.startPts) tp.startPts = tpStartsNow(tp);
+  tpTabsPlace(tp);
+}
+// Tabs so close that the wood they leave runs together hold the part like one, and an outline in a group or text with no
+// tabs of its own may not be held where it needs to be: say so. null if neither.
+function tpTabsBunched(tp){
+  if (!tp.tabsOn || !tp.tabPts || tp.type !== 'profile' || !camReady()) return null;
+  var by = tabLoops(tp.ents), cut = tpTabsByOutline(tp), len = tp.tabLen || 4, pairs = 0, bare = 0;
+  Object.keys(cut).forEach(function (id) {
+    if (tp.ents.indexOf(id) < 0) return;
+    bare += cut[id].bare;
+    cut[id].cut.forEach(function (pts, l) {
+      var on = pts.map(function (pt) { return tabPlaceOf(pt, [by[id][l]]); });
+      on.forEach(function (a, i) {
+        if (on.some(function (b, j) {
+          if (j >= i) return false;
+          var d = Math.abs(a.s - b.s);
+          return Math.min(d, a.L - d) < len - 1e-6;
+        })) pairs++;
+      });
+    });
+  });
+  var say = [];
+  if (bare) say.push(bare === 1 ? 'an outline in a group or text has no tabs of its own' : bare + ' outlines in a group or text have no tabs of their own');
+  if (pairs) say.push(pairs === 1 ? 'two tabs run together and hold like one' : 'some tabs run together and hold like one');
+  if (!say.length) return null;
+  return say.join(', and ') + ': the part could come loose. Edit the toolpath, press Clear, and add its tabs again';
+}
+/* ---------------- a shape left behind ----------------
+   Align, the Selection box's X, Y, W and H, and the resize handles change the shapes that are selected. With only an
+   outline selected, what's drawn inside it stays where it was, which is easy to miss: Clint's letter Q was cut with its
+   outer outline centred in new material and its inner one left 1" out of place (2026-12-01). So when shapes inside one
+   just changed didn't change with it, a message says so, with a button that brings them along. Nothing is moved unless
+   it's pressed: an outline is often meant to change by itself. */
+// Before the change: the shapes inside those about to change (idx; SEL if not given), and where everything is
+function leftBefore(idx){
+  idx = idx || SEL;
+  if (!camReady() || (typeof DRY !== 'undefined' && DRY)) return null;
+  var outs = [], inside = {};
+  idx.forEach(function (i) {
+    var e = DOC.ents[i];
+    if (!e || e.con || e.tp) return;
+    tpOutlinesById([entId(e)]).forEach(function (o) { outs.push(o); });
+  });
+  if (!outs.length) return null;
+  var boxes = outs.map(function (o) {
+    var b = {x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity};
+    o.loop.forEach(function (q) { b.x0 = Math.min(b.x0, q[0]); b.y0 = Math.min(b.y0, q[1]); b.x1 = Math.max(b.x1, q[0]); b.y1 = Math.max(b.y1, q[1]); });
+    return b;
+  });
+  DOC.ents.forEach(function (e, i) {
+    if (!e || idx.indexOf(i) >= 0 || e.con || e.tp || !entEditable(e)) return;
+    if (multiSheet() && e.sheet !== DOC.ents[idx[0]].sheet) return;      // sheets share one drawing space
+    var b = entBBox(e);
+    if (!b) return;
+    var cand = outs.filter(function (o, k) { var B = boxes[k]; return b.x0 > B.x0 && b.y0 > B.y0 && b.x1 < B.x1 && b.y1 < B.y1; });
+    if (!cand.length) return;
+    var mine = tpOutlinesById([entId(e)])[0];                             // closed shapes: what's cut. Lines and notes aren't counted
+    if (!mine) return;
+    if (cand.some(function (o) { return mine.loop.every(function (q) { return Geom.pointInLoop(q[0], q[1], o.loop); }); })) inside[entId(e)] = snapJSON(e);
+  });
+  if (!Object.keys(inside).length) return null;
+  return {ids: idx.map(function (i) { return entId(DOC.ents[i]); }), box: leftBox(idx.map(function (i) { return DOC.ents[i]; })), inside: inside};
+}
+function leftBox(ents){
+  return ents.map(entBBox).reduce(function (a, b) { return bbUnion(a, b); }, null);
+}
+// After it, when it's been kept (persist: what's kept lined up has followed by now): say what was left
+function leftAfter(was){
+  if (!was) return null;
+  var ents = was.ids.map(entById);
+  if (ents.some(function (e) { return !e; })) return null;
+  var a = was.box, b = leftBox(ents), aw = a.x1 - a.x0, ah = a.y1 - a.y0;
+  if (!(aw > 1e-9) || !(ah > 1e-9)) return null;
+  var sx = (b.x1 - b.x0) / aw, sy = (b.y1 - b.y0) / ah;
+  if (Math.abs(sx - sy) < 1e-6) sx = sy;                                  // evenly: circles stay circles
+  if (Math.abs(sx - 1) < 1e-9) sx = 1;
+  if (Math.abs(sy - 1) < 1e-9) sy = 1;
+  var fx = b.x0 - a.x0, fy = b.y0 - a.y0, same = sx === 1 && sy === 1;
+  if (same && Math.abs(fx) < 1e-9 && Math.abs(fy) < 1e-9) return null;
+  var left = Object.keys(was.inside).filter(function (id) { var e = entById(id); return e && snapJSON(e) === was.inside[id]; });
+  if (!left.length) return null;
+  var n = left.length, el = toast('info', n === 1 ? 'A shape inside didn’t change with it' : n + ' shapes inside didn’t change with it',
+    (n === 1 ? 'It’s' : 'They’re') + ' where ' + (n === 1 ? 'it was' : 'they were') + '. If ' + (n === 1 ? 'it belongs' : 'they belong') +
+    ' with the outline, bring ' + (n === 1 ? 'it' : 'them') + ' along. Group shapes (Ctrl+G) to keep them together.');
+  var at = JSON.stringify(b), done = false;
+  function bring(){
+    if (done) return false;
+    done = true;
+    if (el && el.remove) el.remove();
+    var now = was.ids.map(entById), mine = left.map(entById);
+    if (now.some(function (e) { return !e; }) || JSON.stringify(leftBox(now)) !== at ||
+        left.some(function (id, k) { return !mine[k] || snapJSON(mine[k]) !== was.inside[id]; })){
+      toast('info', 'Nothing was moved', 'The shapes have changed since. Undo, select them all, and do it again.');
+      return false;
+    }
+    pushUndo(same ? 'Move' : 'Resize');
+    if (same) histRecipe({op: 'move', ids: left.slice(), dx: fx, dy: fy});
+    mine.forEach(function (e) {
+      if (!same) scaleEnt(e, a.x0, a.y0, sx, sy);
+      moveEntity(e, fx, fy);
+    });
+    persist(); renderToolpathPanel(); draw();
+    return true;
+  }
+  if (el && el.querySelector){
+    var btn = document.createElement('button');
+    btn.textContent = n === 1 ? 'Bring it along' : 'Bring them along';
+    btn.style.cssText = 'display:block;margin-top:6px;font-size:12px;padding:3px 9px';
+    btn.addEventListener('click', bring);
+    (el.querySelector('.tmsg') || el).appendChild(btn);
+  }
+  return {left: left, bring: bring, el: el};
+}
 /* ---------------- a lower lift between cuts inside a part ----------------
    Between one hole or slot and the next, the bit lifts to the safe height, 6 mm above the material, so that it clears
    clamps and screws. Inside a part, nothing stands on the material, and on Clint's arm inserts (90 holes in 1.2 mm
@@ -6974,6 +7296,7 @@ function cutRenderHintExtra(){
   if (h && cutRender.extra && h.textContent.indexOf(cutRender.extra.trim()) < 0 && h.textContent.charAt(0) !== '\u26a0') h.textContent += cutRender.extra;
 }
 function cutRender(){
+  tpTabsSettle(CUT);
   cutRenderMain();
   cutPassesRender();                                   // how many passes, and how deep each goes
   cutGroupsTidy();                                     // headings with nothing under them, for this kind of cut
@@ -7304,6 +7627,7 @@ function cutNearestOnOutline(w){
 }
 // Start that shape's cut where its outline was clicked (one start per shape: a second click moves it)
 function cutStartClick(w){
+  tpTabsSettle(CUT);
   var best = cutNearestOnOutline(w);
   if (!best){ toast('info', 'Click on the outline', 'The cut starts on the edge of the shape being cut.'); return; }
   CUT.startPts[best.id] = [best.p[0], best.p[1]];
@@ -7311,6 +7635,7 @@ function cutStartClick(w){
 }
 // Add a tab where the outline was clicked, or take away the one that was clicked on.
 function cutTabClick(w){
+  tpTabsSettle(CUT);
   var hitR = Math.max(CUT.tabLen / 2, 8 / VIEW.scale);
   // on an existing tab? remove it
   for (var id in CUT.tabPts){
@@ -7464,6 +7789,7 @@ function cutApply(){
   if (!CUT.ents.length){ toast('warn', 'Select the shapes to cut first', 'Click them on the drawing, then press ' + (CUT.editing ? 'Update' : 'Create') + ' again.'); return; }
   var usable = cutShapesUsable();
   if (!usable.good.length){ toast('warn', usable.bad.length === 1 ? 'That shape can’t be used' : 'None of the ' + usable.bad.length + ' shapes can be used', cutShapesSay(usable.bad, usable.bad.length) + ' Nothing was ' + (CUT.editing ? 'changed' : 'made') + '.'); return; }
+  tpTabsSettle(CUT);                                     // a shape moved while the editor was open
   pushUndo();
   var tp = {
     id: CUT.editing || tpNewId(),
@@ -8193,6 +8519,11 @@ function tpExport(checked, only){
 function tpDepthGate(anyway, go, only){
   if (!camReady()){ go(); return; }
   var chosen = tpList().filter(function (tp) { return tpForJob(tp, only); });
+  var go0 = go, loose = chosen.filter(function (tp) { return tpTabsBunched(tp); });
+  if (loose.length) go = function () {
+    uiDialog({title: 'Check the tabs', body: loose.map(function (tp) { return '• ' + tp.name + ': ' + tpTabsBunched(tp) + '.'; }).join('\n'), ok: anyway, danger: true})
+      .then(function (ok) { if (ok) go0(); });
+  };
   var broken = chosen.filter(function (tp) { return tpExprProblem(tp); });
   if (broken.length){
     uiDialog({title: 'Parameters can’t be worked out', note: true,
@@ -11388,7 +11719,7 @@ function woodPlayWire(){
 //   {kind: '454-toolpath-template', version: 1, design: '0.108.0', toolpaths: [{layers: ['Cut out'], ...settings}]}
 var TPL_KIND = '454-toolpath-template';
 // What a template doesn't keep: which shapes, where the tabs sat on them, and everything worked out from them
-var TPL_DROP = ['id', 'ents', 'tabPts', 'startPts', 'past', 'moves', 'sheet', 'sig', 'warning', 'rasterLines', 'vcNote', 'vcFlat', 'vcDepth',
+var TPL_DROP = ['id', 'ents', 'tabPts', 'startPts', 'tabAt', 'startAt', 'past', 'moves', 'sheet', 'sig', 'warning', 'rasterLines', 'vcNote', 'vcFlat', 'vcDepth',
                 'rings', 'restRuns', 'vcFloor', 'islands', 'holes', 'foundBy', 'hidden', 'vcFrom', 'restFrom', 'group'];
 
 // The template for the toolpaths on this sheet: each one's settings and the names of its shapes' layers
@@ -11436,7 +11767,7 @@ function tplMakeToolpaths(plan){
     if (p.skip){ ids.push(null); return; }
     var tp = JSON.parse(JSON.stringify(p.t));
     delete tp.layers; delete tp.restAfter;
-    tp.id = tpNewId(); tp.ents = p.ents.slice(); tp.tabPts = {}; tp.hidden = false;
+    tp.id = tpNewId(); tp.ents = p.ents.slice(); tp.tabPts = {}; delete tp.tabAt; delete tp.startAt; tp.hidden = false;
     tp.toolChosen = true;                                      // chosen when the template was made
     if (tp.toolId && !libTool(tp.toolId)) delete tp.toolId;    // not in this library: the size alone
     if (p.t.restAfter !== undefined) tp.restFrom = ids[p.t.restAfter];
@@ -15402,10 +15733,11 @@ function draw(){
     var cutCol = UICFG.colors && UICFG.colors.tp ? dispCol('tp') : THEME.accent;
     function drawTabs(tp, strong){
       if (!tp.tabsOn || !tp.tabPts) return;
+      var tabsNow = tpTabsNow(tp);
       ctx.save();
       tp.ents.forEach(function (id) {
         if (!entById(id)) return;                          // its shape was deleted: nothing to hold
-        (tp.tabPts[id] || []).forEach(function (pt) {
+        (tabsNow[id] || []).forEach(function (pt) {
           var c = w2s(pt[0], pt[1]), r = Math.max(4, (tp.tabLen || 4) / 2 * VIEW.scale);
           ctx.beginPath();
           ctx.fillStyle = strong ? THEME.accent : accentRGBA(.55);
@@ -15420,9 +15752,10 @@ function draw(){
     // Where a profile's cut starts, if chosen: a ring with a dot, on the outline
     function drawStarts(tp, strong){
       if (!tp.startPts || !(tp.side === 'inside' || tp.side === 'outside' || tp.side === 'on')) return;
+      var startsNow = tpStartsNow(tp);
       ctx.save();
       tp.ents.forEach(function (id) {
-        var pt = tp.startPts[id]; if (!pt) return;
+        var pt = startsNow[id]; if (!pt) return;
         var c = w2s(pt[0], pt[1]);
         ctx.beginPath(); ctx.arc(c.x, c.y, 7, 0, Math.PI * 2);
         ctx.fillStyle = THEME.theme === 'light' ? '#fff' : '#14181d'; ctx.fill();
@@ -18268,8 +18601,10 @@ function rotPt(x, y, cx, cy, ca, sa){
   var dx = x-cx, dy = y-cy;
   return [cx + dx*ca - dy*sa, cy + dx*sa + dy*ca];
 }
-function rotateEnt(e, cx, cy, ang){
-  if (e.t === 'group'){ e.ents.forEach(function(me){ rotateEnt(me, cx, cy, ang); }); return; }
+function rotateEnt(e, cx, cy, ang, marked){
+  marked = marked || tabTurnWanted(e);                  // (tab-follow.js)
+  if (e.t === 'group'){ e.ents.forEach(function(me){ rotateEnt(me, cx, cy, ang, marked); }); return; }
+  tabTurnRotate(e, ang, marked);
   var ca = Math.cos(ang), sa = Math.sin(ang);
   if (e.t === 'text'){
     var tr = rotPt(e.x, e.y, cx, cy, ca, sa); e.x = tr[0]; e.y = tr[1];
@@ -18282,7 +18617,7 @@ function rotateEnt(e, cx, cy, ang){
     return;
   }
   if (e.t === 'rect'){ // rotation breaks axis alignment: become a closed poly first
-    var pp = [[e.x,e.y],[e.x+e.w,e.y],[e.x+e.w,e.y+e.h],[e.x,e.y+e.h]];
+    var pp = tabTurnCorners(e);
     e.t = 'poly'; e.pts = pp; e.closed = true;
     delete e.x; delete e.y; delete e.w; delete e.h;
   }
@@ -18308,8 +18643,10 @@ function mirPt(x, y, px, py, ux, uy){
   var rx = 2*(px + d*ux) - x, ry = 2*(py + d*uy) - y;
   return [rx, ry];
 }
-function mirrorEnt(e, px, py, ux, uy){
-  if (e.t === 'group'){ e.ents.forEach(function(me){ mirrorEnt(me, px, py, ux, uy); }); return; }
+function mirrorEnt(e, px, py, ux, uy, marked){
+  marked = marked || tabTurnWanted(e);
+  if (e.t === 'group'){ e.ents.forEach(function(me){ mirrorEnt(me, px, py, ux, uy, marked); }); return; }
+  tabTurnMirror(e, ux, uy, marked);
   var phi = Math.atan2(uy, ux);
   if (e.t === 'text'){
     var tm = mirPt(e.x, e.y, px, py, ux, uy); e.x = tm[0]; e.y = tm[1];
@@ -18324,7 +18661,7 @@ function mirrorEnt(e, px, py, ux, uy){
       e.x = Math.min(a[0], b[0]); e.y = Math.min(a[1], b[1]);
       return;
     }
-    var pp = [[e.x,e.y],[e.x+e.w,e.y],[e.x+e.w,e.y+e.h],[e.x,e.y+e.h]];
+    var pp = tabTurnCorners(e);
     e.t = 'poly'; e.pts = pp; e.closed = true;
     delete e.x; delete e.y; delete e.w; delete e.h;
   }
@@ -18476,10 +18813,14 @@ function alignSelection(op){
   }
   var res = {moved:real.length, kept:pairs.length, loops:loops, block: !!keeping && SEL.length > 1 && /^mat/.test(op)};
   if (!real.length && !pairs.length) return res;
+  var movers = /^mat/.test(op) ? SEL.slice() : real.map(function (m) { return m[0]; });
+  var was = /^mat/.test(op) || movers.length === 1 ? leftBefore(movers) : null;   // left-behind.js
+  if (was) SEL.forEach(function (i) { delete was.inside[entId(DOC.ents[i])]; });
   pushUndo(op === 'disth' || op === 'distv' ? 'Space evenly' : pairs.length ? 'Align and keep lined up' : 'Align');
   real.forEach(function(m){ moveEntity(DOC.ents[m[0]], m[1], m[2]); });
   pairs.forEach(function(p){ keepAdd(op, p[0], p[1]); });
   persist();
+  res.left = leftAfter(was);
   return res;
 }
 function alignBtnClick(op){
@@ -21918,7 +22259,7 @@ function wire(){
       ' in this project, so its letters may be piled up near zero. In VCarve, select the text and use Convert Text to Curves, save a copy, and open that.');
   }
   function importFile(f){
-    if (/^image\//.test(f.type) || /\.(png|jpe?g|gif|bmp|webp)$/i.test(f.name)){ traceOpen(f); return; }
+    if ((/^image\//.test(f.type) && !/svg/i.test(f.type) && !/\.svg$/i.test(f.name)) || /\.(png|jpe?g|gif|bmp|webp)$/i.test(f.name)){ traceOpen(f); return; }
     var rd = new FileReader();
     rd.onload = function(){
       var buf = rd.result;
@@ -22007,7 +22348,7 @@ function wire(){
         var b0 = selBBox();
         DRAW = {stage:'xform', h:hh, b0:b0, start:{x:w.x, y:w.y}, pushed:false,
                 pivot: HANDLES.pivot || {x:(b0.x0+b0.x1)/2, y:(b0.y0+b0.y1)/2},
-                snaps: SEL.map(function(si){ return snapJSON(DOC.ents[si]); })};
+                snaps: SEL.map(function(si){ return snapJSON(DOC.ents[si]); }), left: leftBefore()};
         draw(); return;
       }
     }
@@ -22094,6 +22435,7 @@ function wire(){
         undoDrop(); fin.pushed = false;
       }
       if (fin.pushed) persist();
+      if (fin.pushed && fin.h.kind !== 'rot') leftAfter(fin.left);   // left-behind.js
       if (fin.note === 'ellipse')
         toast('info', 'Circles became ellipses', 'Stretching in one direction turns circles and arcs into ellipse outlines. Drag a corner without Shift to keep them round.');
       else if (fin.note === 'text')

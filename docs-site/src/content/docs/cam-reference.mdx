@@ -262,6 +262,11 @@ A new toolpath starts with the tabs you used last: their number, length, thickne
 that's 4 tabs, 4 mm long and 1.5 mm thick, flat. Thin tabs can let a part break free while the cutter is still
 going round it, so check the thickness suits the wood before you cut. **Preview in wood** shows tabs in amber.
 
+Tabs stay in their places on a shape when it's moved, resized, rotated or mirrored, and so does a chosen start point. A
+drawing saved before version 0.171.0 may have tabs that had already slid: Design names the toolpaths to check when you
+open it. If tabs end up so close that they run together, the toolpath's card says so, and Save G-code asks first: edit the
+toolpath, press **Clear**, and add them again.
+
 ### Ramps
 
 Profiles and pockets: **Ramp in** sets how each pass goes down into the material.

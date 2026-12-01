@@ -161,6 +161,7 @@ function cutRenderHintExtra(){
   if (h && cutRender.extra && h.textContent.indexOf(cutRender.extra.trim()) < 0 && h.textContent.charAt(0) !== '\u26a0') h.textContent += cutRender.extra;
 }
 function cutRender(){
+  tpTabsSettle(CUT);
   cutRenderMain();
   cutPassesRender();                                   // how many passes, and how deep each goes
   cutGroupsTidy();                                     // headings with nothing under them, for this kind of cut
@@ -491,6 +492,7 @@ function cutNearestOnOutline(w){
 }
 // Start that shape's cut where its outline was clicked (one start per shape: a second click moves it)
 function cutStartClick(w){
+  tpTabsSettle(CUT);
   var best = cutNearestOnOutline(w);
   if (!best){ toast('info', 'Click on the outline', 'The cut starts on the edge of the shape being cut.'); return; }
   CUT.startPts[best.id] = [best.p[0], best.p[1]];
@@ -498,6 +500,7 @@ function cutStartClick(w){
 }
 // Add a tab where the outline was clicked, or take away the one that was clicked on.
 function cutTabClick(w){
+  tpTabsSettle(CUT);
   var hitR = Math.max(CUT.tabLen / 2, 8 / VIEW.scale);
   // on an existing tab? remove it
   for (var id in CUT.tabPts){
@@ -651,6 +654,7 @@ function cutApply(){
   if (!CUT.ents.length){ toast('warn', 'Select the shapes to cut first', 'Click them on the drawing, then press ' + (CUT.editing ? 'Update' : 'Create') + ' again.'); return; }
   var usable = cutShapesUsable();
   if (!usable.good.length){ toast('warn', usable.bad.length === 1 ? 'That shape can’t be used' : 'None of the ' + usable.bad.length + ' shapes can be used', cutShapesSay(usable.bad, usable.bad.length) + ' Nothing was ' + (CUT.editing ? 'changed' : 'made') + '.'); return; }
+  tpTabsSettle(CUT);                                     // a shape moved while the editor was open
   pushUndo();
   var tp = {
     id: CUT.editing || tpNewId(),

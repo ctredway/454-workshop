@@ -62,10 +62,14 @@ function alignSelection(op){
   }
   var res = {moved:real.length, kept:pairs.length, loops:loops, block: !!keeping && SEL.length > 1 && /^mat/.test(op)};
   if (!real.length && !pairs.length) return res;
+  var movers = /^mat/.test(op) ? SEL.slice() : real.map(function (m) { return m[0]; });
+  var was = /^mat/.test(op) || movers.length === 1 ? leftBefore(movers) : null;   // left-behind.js
+  if (was) SEL.forEach(function (i) { delete was.inside[entId(DOC.ents[i])]; });
   pushUndo(op === 'disth' || op === 'distv' ? 'Space evenly' : pairs.length ? 'Align and keep lined up' : 'Align');
   real.forEach(function(m){ moveEntity(DOC.ents[m[0]], m[1], m[2]); });
   pairs.forEach(function(p){ keepAdd(op, p[0], p[1]); });
   persist();
+  res.left = leftAfter(was);
   return res;
 }
 function alignBtnClick(op){

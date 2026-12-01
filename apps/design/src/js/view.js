@@ -24,9 +24,6 @@ function setJobOrigin(o){
     DOC.ents.forEach(function (e) { moveEntity(e, dx, dy); });
     DOC.guides.forEach(function (g) { if (g.t === 'gline') g.c += g.a * dx + g.b * dy; });
     (DOC.images || []).forEach(function (im) { im.x += dx; im.y += dy; });   // reference images stay under their outlines
-    tpList().forEach(function (tp) {
-      Object.keys(tp.tabPts || {}).forEach(function (k) { tp.tabPts[k] = tp.tabPts[k].map(function (q) { return [q[0] + dx, q[1] + dy]; }); });
-    });
     if (typeof tpRebuildAll === 'function') tpRebuildAll();
   }
   syncStockUI(); persist(); renderToolpathPanel(); fitStock();   // the material just changed: show it

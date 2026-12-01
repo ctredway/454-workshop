@@ -59,8 +59,10 @@ function rotPt(x, y, cx, cy, ca, sa){
   var dx = x-cx, dy = y-cy;
   return [cx + dx*ca - dy*sa, cy + dx*sa + dy*ca];
 }
-function rotateEnt(e, cx, cy, ang){
-  if (e.t === 'group'){ e.ents.forEach(function(me){ rotateEnt(me, cx, cy, ang); }); return; }
+function rotateEnt(e, cx, cy, ang, marked){
+  marked = marked || tabTurnWanted(e);                  // (tab-follow.js)
+  if (e.t === 'group'){ e.ents.forEach(function(me){ rotateEnt(me, cx, cy, ang, marked); }); return; }
+  tabTurnRotate(e, ang, marked);
   var ca = Math.cos(ang), sa = Math.sin(ang);
   if (e.t === 'text'){
     var tr = rotPt(e.x, e.y, cx, cy, ca, sa); e.x = tr[0]; e.y = tr[1];
@@ -73,7 +75,7 @@ function rotateEnt(e, cx, cy, ang){
     return;
   }
   if (e.t === 'rect'){ // rotation breaks axis alignment: become a closed poly first
-    var pp = [[e.x,e.y],[e.x+e.w,e.y],[e.x+e.w,e.y+e.h],[e.x,e.y+e.h]];
+    var pp = tabTurnCorners(e);
     e.t = 'poly'; e.pts = pp; e.closed = true;
     delete e.x; delete e.y; delete e.w; delete e.h;
   }
@@ -99,8 +101,10 @@ function mirPt(x, y, px, py, ux, uy){
   var rx = 2*(px + d*ux) - x, ry = 2*(py + d*uy) - y;
   return [rx, ry];
 }
-function mirrorEnt(e, px, py, ux, uy){
-  if (e.t === 'group'){ e.ents.forEach(function(me){ mirrorEnt(me, px, py, ux, uy); }); return; }
+function mirrorEnt(e, px, py, ux, uy, marked){
+  marked = marked || tabTurnWanted(e);
+  if (e.t === 'group'){ e.ents.forEach(function(me){ mirrorEnt(me, px, py, ux, uy, marked); }); return; }
+  tabTurnMirror(e, ux, uy, marked);
   var phi = Math.atan2(uy, ux);
   if (e.t === 'text'){
     var tm = mirPt(e.x, e.y, px, py, ux, uy); e.x = tm[0]; e.y = tm[1];
@@ -115,7 +119,7 @@ function mirrorEnt(e, px, py, ux, uy){
       e.x = Math.min(a[0], b[0]); e.y = Math.min(a[1], b[1]);
       return;
     }
-    var pp = [[e.x,e.y],[e.x+e.w,e.y],[e.x+e.w,e.y+e.h],[e.x,e.y+e.h]];
+    var pp = tabTurnCorners(e);
     e.t = 'poly'; e.pts = pp; e.closed = true;
     delete e.x; delete e.y; delete e.w; delete e.h;
   }

@@ -633,7 +633,7 @@ function wire(){
       ' in this project, so its letters may be piled up near zero. In VCarve, select the text and use Convert Text to Curves, save a copy, and open that.');
   }
   function importFile(f){
-    if (/^image\//.test(f.type) || /\.(png|jpe?g|gif|bmp|webp)$/i.test(f.name)){ traceOpen(f); return; }
+    if ((/^image\//.test(f.type) && !/svg/i.test(f.type) && !/\.svg$/i.test(f.name)) || /\.(png|jpe?g|gif|bmp|webp)$/i.test(f.name)){ traceOpen(f); return; }
     var rd = new FileReader();
     rd.onload = function(){
       var buf = rd.result;
@@ -722,7 +722,7 @@ function wire(){
         var b0 = selBBox();
         DRAW = {stage:'xform', h:hh, b0:b0, start:{x:w.x, y:w.y}, pushed:false,
                 pivot: HANDLES.pivot || {x:(b0.x0+b0.x1)/2, y:(b0.y0+b0.y1)/2},
-                snaps: SEL.map(function(si){ return snapJSON(DOC.ents[si]); })};
+                snaps: SEL.map(function(si){ return snapJSON(DOC.ents[si]); }), left: leftBefore()};
         draw(); return;
       }
     }
@@ -809,6 +809,7 @@ function wire(){
         undoDrop(); fin.pushed = false;
       }
       if (fin.pushed) persist();
+      if (fin.pushed && fin.h.kind !== 'rot') leftAfter(fin.left);   // left-behind.js
       if (fin.note === 'ellipse')
         toast('info', 'Circles became ellipses', 'Stretching in one direction turns circles and arcs into ellipse outlines. Drag a corner without Shift to keep them round.');
       else if (fin.note === 'text')
