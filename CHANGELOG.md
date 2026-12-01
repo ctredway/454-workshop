@@ -39,6 +39,8 @@ quiet guards that don't change that process; any unavoidable difference is flagg
   shape left behind inside one that was aligned or resized is said; an SVG dropped in is vectors.
 - The installers' build uses minimatch 11 where it asked for 9 or 10 (a security fix, Dependabot alert 94; build only, not
   in the app). The two packagings compared: the same files but for package.json, which gained the setting.
+- And with cross-spawn 7.1.2 and tar 8 (alerts 95 and 96, build only too): proven the same way, with the build's downloads
+  fetched and unpacked again.
 
 ### 0.7.0-beta.6 — the tools in a ribbon across the top
 - Includes Design 0.170.0: the tools are in a ribbon of tabs across the top of the drawing (Home, Draw, Modify,
