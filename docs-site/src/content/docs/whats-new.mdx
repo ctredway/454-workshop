@@ -12,9 +12,24 @@ air-cut your next job before cutting material.
 The full record, in more detail than most people want, is the
 [change log on GitHub](https://github.com/ctredway/454-workshop/blob/main/CHANGELOG.md).
 
-## 0.7.0-beta.6
+## 0.7.0-beta.7
 
 Not released yet
+
+- **Tabs stay with their shapes (cutting).** In 454 Design, tabs were kept as points on the sheet. Move a shape and its
+  tabs slid along it; move it well away and they could all end up at one corner, which could let the part come loose. Now
+  they stay in their places on a shape that's moved, rotated, mirrored or resized. So does a chosen start point.
+- **Check older drawings.** If a shape was moved after its tabs were placed, in an earlier version, Design names the
+  toolpath when you open the drawing. Edit it, press **Clear**, then add the tabs again.
+- **Groups and text: each outline gets its own tabs (cutting)**, without stray ones crowded at its corners.
+- **Tabs that run together** are noted on the toolpath's card, and **Save G-code** asks first.
+- **A shape left behind.** Align, the Selection box and the resize handles say when a shape inside the one you changed
+  didn't change with it. **Bring it along** moves or resizes it to match.
+- **An SVG dropped into the window** opens as vectors. Some opened as a picture to trace.
+
+## 0.7.0-beta.6
+
+22 November 2026
 
 - **The tools are in a ribbon across the top.** In 454 Design, the left-hand tool panel is gone: the tools are in five
   tabs across the top of the drawing (**Home**, **Draw**, **Modify**, **Arrange**, **Guides**), grouped in labelled
