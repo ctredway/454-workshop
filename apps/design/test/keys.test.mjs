@@ -451,7 +451,7 @@ test('the Home tab: File, Export, History and View, with New, Open, Import, Reco
   const D = fresh();
   const pane = D.document.getElementById('rbPane-home');
   const btns = [...pane.querySelectorAll('button.tool')].map((b) => b.id || b.dataset.tool);
-  assert.deepEqual(btns, ['newBtn', 'loadBtn', 'importBtn', 'recoverBtn', 'saveBtn', 'saveAsBtn', 'dxfBtn', 'svgBtn', 'undoBtn', 'redoBtn', 'fitBtn2', 'measure']);
+  assert.deepEqual(btns, ['newBtn', 'fromTplBtn', 'loadBtn', 'importBtn', 'recoverBtn', 'saveBtn', 'saveAsBtn', 'dxfBtn', 'svgBtn', 'undoBtn', 'redoBtn', 'fitBtn2', 'measure']);
   assert.deepEqual([...pane.querySelectorAll('.rbCap')].map((c) => c.firstChild.textContent), ['File', 'Export', 'History', 'View']);
   assert.match(D.document.getElementById('loadBtn').title, /^Open \(Ctrl\+O\) — a saved drawing, or a VCarve or Carbide Create project$/);
   assert.match(D.document.getElementById('importBtn').title, /^Import \(Ctrl\+I\) — DXF or SVG vectors into this drawing, or a picture to trace$/);

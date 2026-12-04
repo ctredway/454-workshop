@@ -140,6 +140,7 @@ function wirePanel(){
   document.getElementById('traceX').addEventListener('click', traceClose);
   document.getElementById('layerList') && null;
   document.getElementById('newBtn').addEventListener('click', newDrawing);         // unsaved.js
+  document.getElementById('fromTplBtn').addEventListener('click', function () { newFromTemplate(); });   // template-start.js
   document.getElementById('saveBtn').addEventListener('click', function(){ saveDrawing(); });
   document.getElementById('saveAsBtn').addEventListener('click', function(){ saveDrawing(true); });
   document.getElementById('recoverBtn').addEventListener('click', recoverDrawing);

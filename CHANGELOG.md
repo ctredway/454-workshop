@@ -1538,6 +1538,19 @@ The controller is the authority on the machine, so anything it reports is used r
 
 ## 454 Design
 
+### 0.173.0 — New from template
+The second half of Clint's request (2026-12-04); he chose templates as files he picks over a list kept inside Design.
+- **New from template** (Home tab, File section; File menu in the desktop app): any drawing saved from Design, opened as
+  the start of a new one (`template-start.js`). Its material, layers, shapes, toolpaths and parameters come with it; its
+  file, its name (which names the G-code and the job sheet) and its history don't. The new drawing is untitled with
+  nothing changed yet, so Save asks where, and Job setup opens as for a new drawing. An unsaved drawing that was open is
+  put aside for Recover, as Open does. A file that isn't a drawing is said and nothing changes.
+- **The desktop app** reads a template through a file window of its own (`files:open` with `template`;
+  `design-files.js`): one .json drawing, not put on Open recent and not remembered as a file Save may write to, so a
+  template can't be reopened by mistake and saved over. Checked in the real app: File → New from template…, a change,
+  Save: the template's bytes unchanged, off Open recent, the new drawing in its own file without the template's name.
+(tests template-start.test.mjs; design-files.test.mjs and app-menu.test.mjs in the desktop app)
+
 ### 0.172.0 — saved materials in Job setup
 Asked for by Clint, 2026-12-04: "load a template that has certain material dimensions already set up".
 - **Saved materials.** Job setup has a **Saved** list at the top. **Save as…** keeps the size, thickness, XY zero and Z

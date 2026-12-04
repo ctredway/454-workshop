@@ -33,6 +33,7 @@ function menuTemplate({ kind, act, updates = [], recent = [], startWith = 'desig
   ];
   const file = kind === 'design' ? [
     page('New', 'new', 'CmdOrCtrl+N'),
+    page('New from template…', 'newFromTemplate'),
     page('Open…', 'open', 'CmdOrCtrl+O'),
     { label: 'Open recent', submenu: recent.length
       ? recent.map((r) => ({ label: recentLabel(r), click: () => act.openRecent(r.path) })).concat([sep, { label: 'Clear this list', click: act.clearRecent }])

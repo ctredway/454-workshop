@@ -74,6 +74,7 @@ var ICON = {
  undo:'<svg viewBox="0 0 18 18"><path d="M6.5 4 L3 7.5 L6.5 11"/><path d="M3 7.5 H11 a4 4 0 0 1 0 8 H8"/></svg>',
  redo:'<svg viewBox="0 0 18 18"><path d="M11.5 4 L15 7.5 L11.5 11"/><path d="M15 7.5 H7 a4 4 0 0 0 0 8 H10"/></svg>',
  fit:'<svg viewBox="0 0 18 18"><path d="M3 6.5 V3 h3.5 M11.5 3 H15 v3.5 M15 11.5 V15 h-3.5 M6.5 15 H3 v-3.5"/></svg>',
+ fromtpl:'<svg viewBox="0 0 18 18"><path d="M3.5 5.5 V15.5 h8"/><path d="M6.5 2.5 h5 l3 3 V13 h-8 Z"/><path d="M11.5 2.5 V5.5 h3"/></svg>',   // a page from a page: a copy of a template
  neu:'<svg viewBox="0 0 18 18"><path d="M4.5 2.5 h6 l4 4 V15.5 h-10 Z"/><path d="M10.5 2.5 V6.5 h4"/><path d="M9.5 9 v4.5 M7.25 11.25 h4.5"/></svg>',   // a new page
  save:'<svg viewBox="0 0 18 18"><path d="M3 3 h9.5 l2.5 2.5 V15 H3 Z"/><path d="M6 3 v3.5 h5.5 V3"/><path d="M5.5 15 v-4.5 h7 V15"/></svg>',   // a floppy disk
  import:'<svg viewBox="0 0 18 18"><path d="M9 2.5 V11 M5.5 8 L9 11.5 L12.5 8"/><path d="M3 12.5 V15 h12 v-2.5"/></svg>',   // into the drawing
@@ -141,6 +142,7 @@ var PANEL_BTNS = {
  redoBtn:{id:'redoBtn', icon:'redo', title:'Redo (Ctrl+Y or Ctrl+Shift+Z)'},
  fitBtn2:{id:'fitBtn2', icon:'fit', title:'Fit (Home) — the shapes drawn, or the material when nothing is drawn yet'},
  newBtn:{id:'newBtn', icon:'neu', title:'New (Ctrl+N) — clear all vectors and guides (undoable with Ctrl+Z)'},
+ fromTplBtn:{id:'fromTplBtn', icon:'fromtpl', title:'New from template — start a new drawing from one you saved: its material, layers, shapes and toolpaths. The template’s file isn’t changed.'},
  saveBtn:{id:'saveBtn', icon:'save', title:'Save (Ctrl+S) — the drawing to a file (.454.json), keep it with your G-code or as a backup. Once saved, Save saves to the same file; Ctrl+Shift+S saves a copy under another name.'},
  saveAsBtn:{id:'saveAsBtn', icon:'saveas', title:'Save as (Ctrl+Shift+S) — save the drawing to a new file, or a copy under another name. Save then goes to the new file.'},
  loadBtn:{id:'loadBtn', icon:'load', title:'Open (Ctrl+O) — a saved drawing, or a VCarve or Carbide Create project'},
@@ -153,7 +155,7 @@ var PANEL_BTNS = {
 // in one place. Each section's (i) is in HELP_ICONS (help-where.js, loaded before this file).
 var RIBBON_TABS = [
  {id:'home', label:'Home', secs:[
-   {id:'file',    label:'File',    btns:['newBtn','loadBtn','importBtn','recoverBtn','saveBtn','saveAsBtn']},
+   {id:'file',    label:'File',    btns:['newBtn','fromTplBtn','loadBtn','importBtn','recoverBtn','saveBtn','saveAsBtn']},
    {id:'export',  label:'Export',  btns:['dxfBtn','svgBtn']},
    {id:'history', label:'History', btns:['undoBtn','redoBtn']},
    {id:'view',    label:'View',    btns:['fitBtn2','measureT']}]},
@@ -183,7 +185,7 @@ var RIBBON_TABS = [
 ];
 // The short name under each button in the ribbon (its tooltip keeps the full title above)
 var RIBBON_NAMES = {
- newBtn:'New', loadBtn:'Open', importBtn:'Import', recoverBtn:'Recover', saveBtn:'Save', saveAsBtn:'Save as', dxfBtn:'DXF', svgBtn:'SVG',
+ newBtn:'New', fromTplBtn:'From template', loadBtn:'Open', importBtn:'Import', recoverBtn:'Recover', saveBtn:'Save', saveAsBtn:'Save as', dxfBtn:'DXF', svgBtn:'SVG',
  undoBtn:'Undo', redoBtn:'Redo', fitBtn2:'Fit', measureT:'Measure',
  select:'Select', line:'Line', rect:'Rectangle', circle:'Circle', ellipse:'Ellipse', polygon:'Polygon', star:'Star', arc:'Arc', poly:'Polyline', textT:'Text',
  fillet:'Fillet', filletAllT:'Fillet corners', trim:'Trim', extend:'Extend', offsetT:'Offset', nodeT:'Edit nodes', dimT:'Dimension', paramsBtn:'Parameters',

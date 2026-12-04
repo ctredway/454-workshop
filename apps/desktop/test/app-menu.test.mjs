@@ -23,7 +23,7 @@ describe('the menu bar', () => {
     expect(labels(build('design').menu)).not.toContain('454 Workshop');
   });
   it('File, in 454 Design: a drawing’s actions, then Job setup and Settings, then Close and Exit', () => {
-    expect(labels(sub(build('design').menu, 'File'))).toEqual(['New', 'Open…', 'Open recent', 'Import…', 'Save', 'Save As…', 'Recover last drawing', '-',
+    expect(labels(sub(build('design').menu, 'File'))).toEqual(['New', 'New from template…', 'Open…', 'Open recent', 'Import…', 'Save', 'Save As…', 'Recover last drawing', '-',
       'Export DXF…', 'Export SVG…', 'Save G-code…', '-', 'Job setup…', 'Settings…', '-', 'Close window', 'Exit']);
   });
   it('File, in 454 Control: Open G-code file, Settings, Close and Exit', () => {

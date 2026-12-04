@@ -99,6 +99,36 @@ describe('Open and Import ask for different files', () => {
   });
 });
 
+// ---- File > New from template: a drawing read to start a new one from, never written ----
+describe('New from template', () => {
+  it('asks for one drawing, in a window of its own', async () => {
+    let opts = null;
+    const df = createDesignFiles({ fs, path, dialog: { showOpenDialog: async (_w, o) => { opts = o; return { canceled: true, filePaths: [] }; } }, listFile: path.join(dir, 'list-t.json') });
+    expect(await df.open(null, 'template')).toEqual([]);
+    expect(opts.title).toBe('New from template');
+    expect(opts.filters[0].extensions).toEqual(['json']);
+    expect(opts.properties).not.toContain('multiSelections');
+  });
+  it('reads it, but doesn’t put it on Open recent or remember it as one Save may write to', async () => {
+    const t = path.join(dir, 'sign blank.454.json'); fs.writeFileSync(t, drawing(7));
+    const odd = path.join(dir, 'settings.json'); fs.writeFileSync(odd, '{"not": "a drawing"}');
+    const changes = [];
+    const pick = { list: [t] };
+    const f = createDesignFiles({ fs, path, dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: pick.list }) },
+      listFile: path.join(dir, 'design-files.json'), recentFile: path.join(dir, 'design-recent.json'), onRecent: () => changes.push(1) });
+    const items = await f.open(null, 'template');
+    expect(items.map((i) => i.name)).toEqual(['sign blank.454.json']);
+    expect(JSON.parse(Buffer.from(items[0].data).toString('utf8')).ents[0].w).toBe(7);
+    expect(f.recent()).toEqual([]);
+    expect(changes).toEqual([]);                                                 // the menu isn't told of anything
+    pick.list = [odd]; await f.open(null, 'template');
+    expect(f.save(odd, drawing(1)).ok).toBe(false);                              // not remembered: Open would have
+    expect(fs.readFileSync(odd, 'utf8')).toBe('{"not": "a drawing"}');
+    pick.list = [odd]; await f.open(null, 'open');
+    expect(f.save(odd, drawing(1)).ok).toBe(true);                               // (as Open does: the check can fail)
+  });
+});
+
 // ---- File > Open recent: the last projects opened or saved, newest first ----
 describe('recent files', () => {
   function withRecent({ open = [], saveAs = null } = {}) {

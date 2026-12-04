@@ -24,6 +24,11 @@ const IMPORT_FILTERS = [
   { name: 'DXF and SVG drawings, and pictures to trace', extensions: ['dxf', 'svg', 'png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp'] },
   { name: 'All files', extensions: ['*'] },
 ];
+// New from template: a drawing, to start a new one from (never written, and not put on Open recent)
+const TEMPLATE_FILTERS = [
+  { name: '454 Design drawings', extensions: ['json'] },
+  { name: 'All files', extensions: ['*'] },
+];
 const SAVE_FILTERS = [{ name: '454 Design drawing', extensions: ['json'] }];
 const RECENT_MAX = 10;
 const PROJECT = /\.(json|crv|c2d)$/i;
@@ -72,9 +77,15 @@ function createDesignFiles({ fs, path, dialog, listFile, recentFile = null, onRe
     fs.renameSync(tmp, p);
   }
   return {
-    // the Open window (or Import's): the chosen files, read, with their paths
+    // the Open window (or Import's): the chosen files, read, with their paths. A template (New from template) is
+    // one drawing, read only: not put on the recent files, nor remembered as one Save may write to.
     async open(win, kind) {
       const imp = kind === 'import';
+      if (kind === 'template') {
+        const t = await dialog.showOpenDialog(win, { title: 'New from template', properties: ['openFile'], filters: TEMPLATE_FILTERS });
+        if (t.canceled || !t.filePaths || !t.filePaths.length) return [];
+        return [{ path: t.filePaths[0], name: path.basename(t.filePaths[0]), data: fs.readFileSync(t.filePaths[0]) }];
+      }
       const r = await dialog.showOpenDialog(win, { title: imp ? 'Import' : 'Open', properties: ['openFile', 'multiSelections'], filters: imp ? IMPORT_FILTERS : OPEN_FILTERS });
       if (r.canceled || !r.filePaths || !r.filePaths.length) return [];
       r.filePaths.slice().reverse().forEach(noteRecent);              // projects only (noteRecent); the first one picked ends up on top
@@ -123,4 +134,4 @@ function createDesignFiles({ fs, path, dialog, listFile, recentFile = null, onRe
   };
 }
 
-module.exports = { createDesignFiles, OPEN_FILTERS, SAVE_FILTERS, RECENT_MAX };
+module.exports = { createDesignFiles, OPEN_FILTERS, TEMPLATE_FILTERS, SAVE_FILTERS, RECENT_MAX };

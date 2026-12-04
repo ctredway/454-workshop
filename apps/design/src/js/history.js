@@ -293,7 +293,7 @@ var HIST_ICON = {
   dot: '<svg viewBox="0 0 18 18"><circle cx="9" cy="9" r="2"/></svg>'
 };
 // A named step's icon, by what its name starts with (the tools name their steps: Fillet 6 mm, Opened shelf.454.json).
-var HIST_NAME_ICON = [['Opened', 'load'], ['New drawing', 'neu'], ['Recovered', 'recover'], ['Import', 'import'], ['Paste', 'copy'],
+var HIST_NAME_ICON = [['Opened', 'load'], ['New drawing', 'neu'], ['New from template', 'fromtpl'], ['Recovered', 'recover'], ['Import', 'import'], ['Paste', 'copy'],
   ['Duplicate', 'copy'], ['Align and keep', 'aKeep'], ['Stop keeping', 'aKeep'], ['Concentric', 'aConc'], ['Same width', 'aSameW'], ['Same height', 'aSameH'], ['Same size', 'aSame'], ['Align', 'aLeft'], ['Space evenly', 'aDistH'], ['Flip', 'flipH'], ['Nest', 'nest'], ['Trace image', 'image'],
   ['Text on curve', 'textCurve'], ['Inlay wizard', 'toolpath'], ['Make editable', 'toolpath'], ['Template', 'toolpath'], ['Fix shapes', 'node'],
   ['Fillet corners', 'filletall'], ['Dog-bone corners', 'filletall'], ['T-bone corners', 'filletall'], ['Fillet', 'fillet'], ['Dog-bone', 'fillet'],

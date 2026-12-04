@@ -31,6 +31,7 @@ function menuDo(what, arg){
   }
   if (what === 'dims'){ dimsShow(); return true; }      // View: show or hide the dimensions
   if (what === 'new') newDrawing();
+  else if (what === 'newFromTemplate') newFromTemplate();
   else if (what === 'open') openFiles('open');
   else if (what === 'import') openFiles('import');
   else if (what === 'recent') openRecent(arg);

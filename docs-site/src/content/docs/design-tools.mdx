@@ -96,6 +96,23 @@ that was open isn't lost: if it wasn't saved, **Recover last drawing** brings it
 newest first, each with its folder. Click one to open it again. A file that's been moved, renamed or deleted
 says so and comes off the list; **Clear this list** empties it. Files brought in with Import aren't listed.
 
+### New from template
+
+Starts a new drawing from one you've saved: a sign blank with its border and cut-out, a cutting board with its
+material and toolpaths, anything you make again and again. Any drawing saved from 454 Design can be a template.
+
+1. **Make the template once.** Set it up (Job setup, layers, shapes, toolpaths), then **Save As** into a folder for
+   your templates, with a name like `Sign blank 24x12.454.json`.
+2. **Start a job from it.** Click **From template** on the ribbon's **Home** tab (in the desktop app, also
+   **File → New from template…**) and pick the template.
+3. It opens as a **new, untitled drawing**, and Job setup opens so you can check the material's thickness. **Save**
+   asks where to save it, so the template's file is never changed.
+
+The drawing's history and name stay with the template, so G-code files are named after the new drawing. An unsaved
+drawing that was open is put aside, as with **Open**: **Recover last drawing** brings it back. In the desktop app,
+templates don't go on **Open recent**, so you can't reopen one by mistake and save over it. To change a template itself,
+open it with **Open**.
+
 ### Import
 
 Shortcut: <kbd>Ctrl+I</kbd>

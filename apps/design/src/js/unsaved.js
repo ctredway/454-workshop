@@ -133,11 +133,12 @@ function newDrawing(){
   fit();
   jobOpen();                                          // a new drawing starts by saying what it's for
 }
-function openDrawing(d, name){
+// label: the Undo step's name (New from template gives its own; template-start.js)
+function openDrawing(d, name, label){
   var aside = asideTake();
   // a step to come back to the drawing that was open, then the opened drawing's own history, if it was saved with one
   var h = d.history; delete d.history;
-  pushUndo('Opened ' + name, 'open');
+  pushUndo(label || 'Opened ' + name, 'open');
   DOC = d; histTake(h);
   if (DOC.stock && !DOC.stock.units) DOC.stock.units = stockUnitsGuess(DOC.stock);   // saved before drawings kept their units
   dimsFollow.opening = true;                                       // stranded dimensions it was saved with: said as such
