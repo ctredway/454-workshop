@@ -33,6 +33,12 @@ quiet guards that don't change that process; any unavoidable difference is flagg
 
 ## 454 Workshop (the desktop app, in testing)
 
+### 0.7.0-beta.8 — saved materials and New from template
+- Includes Design 0.172.0 and 0.173.0: saved materials in Job setup (a board's size, thickness, XY zero and Z zero, picked
+  for any drawing), and New from template (a saved drawing opened as the start of a new, untitled one).
+- **File → New from template…** in Design's menu. The template is read through a file window of its own, kept off Open
+  recent and off the files Save may write to, so it can't be saved over by mistake.
+
 ### 0.7.0-beta.7 — tabs stay with their shapes
 - Includes Design 0.171.0 **(machine)**: tabs and start points stay with a shape that's moved, turned, mirrored or
   resized; each outline of a group or text gets its own tabs; tabs that run together are asked about before saving; a
