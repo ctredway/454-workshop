@@ -175,6 +175,17 @@
       <div class="modalHead"><h3 id="jobTitle">Job setup</h3><button class="modalX" id="jobX" title="Close (Esc)" aria-label="Close">✕</button></div>
       <p class="snote" style="margin-top:0">The material you’re cutting and where the machine’s zero will be. Everything else is measured from these.</p>
       <div class="srow">
+        <label for="stkMat">Saved</label><select id="stkMat"></select>
+        <button type="button" id="stkMatSave" title="Keep the size, thickness, XY zero and Z zero set below, to use again in any drawing">Save as…</button>
+        <button type="button" id="stkMatForget" title="Take the material picked off the list">Forget</button>
+      </div>
+      <div class="srow" id="stkMatNameRow" hidden>
+        <label for="stkMatName">Name</label><input type="text" id="stkMatName" autocomplete="off" maxlength="60" style="width:200px">
+        <button type="button" id="stkMatOk" class="primary">Save</button><button type="button" id="stkMatCancel">Cancel</button>
+      </div>
+      <p class="snote" id="stkMatSay" hidden></p>
+      <p class="snote">Boards you use again and again. Pick one to fill in the size, thickness, XY zero and Z zero below; Undo takes it back. <b>Save as…</b> keeps what’s set below, on this computer, for any drawing.</p>
+      <div class="srow">
         <label for="stkW">Width</label><input type="text" inputmode="decimal" id="stkW" autocomplete="off">
         <label for="stkH" style="margin-left:10px">Height</label><input type="text" inputmode="decimal" id="stkH" autocomplete="off">
         <select id="stkUnits" aria-label="Units"><option value="mm">mm</option><option value="in">in</option></select>
@@ -755,6 +766,7 @@
 @@include js/dxf-export.js
 @@include js/svg-export.js
 @@include js/machine-area.js
+@@include js/material-presets.js
 @@include js/layers.js
 @@include js/image-trace.js
 @@include js/vcarve-toolpaths.js

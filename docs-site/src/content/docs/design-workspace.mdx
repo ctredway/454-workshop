@@ -45,8 +45,14 @@ Toolpaths panel, checking the drawing, and Settings. For the drawing tools, see
 The material you're cutting, and where the machine's zero will be. Everything else is measured from
 these, so it's worth setting first. Open it from the header, or **Settings → Job setup…**.
 
-<Shot src={jobSetup} alt="The Job setup panel: width 320 and height 200 in millimetres; an XY zero picker with four corners and the centre, front-left chosen; thickness 12 mm with Z zero on top of the material; Lift inside a part, not set; and the machine's cutting area, where the material sits on it, and how far in from that corner." />
+<Shot src={jobSetup} alt="The Job setup panel: a Saved list of materials with Save as… and Forget; width 320 and height 200 in millimetres; an XY zero picker with four corners and the centre, front-left chosen; thickness 12 mm with Z zero on top of the material; Lift inside a part, not set; and the machine's cutting area, where the material sits on it, and how far in from that corner." />
 
+- **Saved materials.** Boards you cut again and again. Set the size, thickness, XY zero and Z zero below, then press
+  **Save as…** and give it a name (it starts as the size, like `48 × 46 × 1 in`). In any drawing, pick it from the
+  **Saved** list to fill all four in at once, and **Undo** takes it back. Saved materials are kept on this computer, for
+  every drawing; the list shows the one the drawing's material matches. Saving under a name you've used asks before
+  replacing it, and **Forget** takes the one picked off the list. They don't change the units, Lift inside a part or where
+  the material sits on the machine.
 - **Width, Height and units.** The units apply everywhere: the material, dimensions, typed values, the
   measure tool and the readout. They're saved with the drawing, so it opens in the same units on any computer, and
   new drawings start in the last units you chose. A drawing saved before Design kept its units opens in inches if its

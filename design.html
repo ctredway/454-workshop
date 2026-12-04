@@ -120,6 +120,7 @@
   #jobModal{position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:200}
   #jobModal[hidden]{display:none}
   #jobMachCustom[hidden],#jobMOffRow[hidden]{display:none}
+  #stkMat{flex:1;min-width:0}                             /* Saved materials: the list takes what its buttons leave */
   #jobPanel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:20px 24px;min-width:360px;max-width:460px;box-shadow:0 10px 40px rgba(0,0,0,0.5)}
   #stkOriginPick{position:relative;width:132px;height:84px;border:1.5px solid var(--faint);border-radius:3px;background:var(--panel-deep);margin:18px 18px 26px 22px}   /* its corner buttons stand 13px outside the box: leave them room */
   #stkOriginPick button{position:absolute;width:26px;height:26px;padding:0;font-size:13px;line-height:1;border-radius:4px}
@@ -139,6 +140,7 @@
   #settingsPanel input[type=number]{width:70px}
   #jobPanel .srow input[type=text]{width:84px}           /* Job setup's number boxes: text inputs, so its own rule */
   #jobPanel .srow{flex-wrap:wrap}
+  #jobPanel .srow[hidden]{display:none}                   /* after the rule above, or a hidden row still shows (the machine's Size row always did) */
   #stkW,#stkH{width:74px;font-family:var(--mono)}
   #settingsPanel input[type=color]{width:38px;height:24px;padding:0;border:1px solid var(--line);border-radius:4px;background:none;cursor:pointer}
   #nestModal{position:fixed;inset:0;background:rgba(0,0,0,0.12);display:flex;align-items:flex-start;justify-content:flex-end;padding:72px 24px 0 0;z-index:200}
@@ -928,6 +930,17 @@
       <div class="modalHead"><h3 id="jobTitle">Job setup</h3><button class="modalX" id="jobX" title="Close (Esc)" aria-label="Close">✕</button></div>
       <p class="snote" style="margin-top:0">The material you’re cutting and where the machine’s zero will be. Everything else is measured from these.</p>
       <div class="srow">
+        <label for="stkMat">Saved</label><select id="stkMat"></select>
+        <button type="button" id="stkMatSave" title="Keep the size, thickness, XY zero and Z zero set below, to use again in any drawing">Save as…</button>
+        <button type="button" id="stkMatForget" title="Take the material picked off the list">Forget</button>
+      </div>
+      <div class="srow" id="stkMatNameRow" hidden>
+        <label for="stkMatName">Name</label><input type="text" id="stkMatName" autocomplete="off" maxlength="60" style="width:200px">
+        <button type="button" id="stkMatOk" class="primary">Save</button><button type="button" id="stkMatCancel">Cancel</button>
+      </div>
+      <p class="snote" id="stkMatSay" hidden></p>
+      <p class="snote">Boards you use again and again. Pick one to fill in the size, thickness, XY zero and Z zero below; Undo takes it back. <b>Save as…</b> keeps what’s set below, on this computer, for any drawing.</p>
+      <div class="srow">
         <label for="stkW">Width</label><input type="text" inputmode="decimal" id="stkW" autocomplete="off">
         <label for="stkH" style="margin-left:10px">Height</label><input type="text" inputmode="decimal" id="stkH" autocomplete="off">
         <select id="stkUnits" aria-label="Units"><option value="mm">mm</option><option value="in">in</option></select>
@@ -1482,7 +1495,7 @@
 </script>
 <script>
 'use strict';
-var DESIGN_VERSION = '0.171.0'; // bump on every build — shown in the header
+var DESIGN_VERSION = '0.172.0'; // bump on every build — shown in the header
 /* ============================================================
    454 Design — geometry model
    Entities: {t:'line',x1,y1,x2,y2} {t:'circle',cx,cy,r}
@@ -2452,10 +2465,11 @@ function stockRect(){
   var y0 = o === 'center' ? -st.h/2 : (o === 'bl' || o === 'br') ? -st.h : 0;
   return {x0:x0, y0:y0, x1:x0+st.w, y1:y0+st.h};
 }
-// Move XY zero without moving the parts on the material: everything shifts with the material.
-function setJobOrigin(o){
+// Move XY zero without moving the parts on the material: everything shifts with the material. undone: an Undo step
+// was made already (a saved material makes one for all it changes).
+function setJobOrigin(o, undone){
   if (o === originKey()) return;
-  pushUndo();
+  if (!undone) pushUndo();
   var before = stockRect();
   DOC.stock.origin = o;
   var after = stockRect(), dx = after.x0 - before.x0, dy = after.y0 - before.y0;
@@ -2819,6 +2833,7 @@ function docRestore(str){
   DOC.toolpaths.forEach(function (tp) { if (keep[tp.id]){ tp.hidden = keep[tp.id].hidden; tp.exclude = keep[tp.id].exclude; } });
   tpRebuildAll();
   if (typeof renderToolpathPanel === 'function') renderToolpathPanel();
+  if (typeof syncStockUI === 'function') syncStockUI();           // Job setup's boxes, and the saved material it matches
 }
 /* ---------------- history: the timeline ----------------
    Every change is a step, as undo always kept them, but named, kept with the drawing, and shown along the bottom of
@@ -8989,6 +9004,138 @@ function machAreaBtnSync(){
   var b = document.getElementById('machAreaBtn');
   if (b){ b.classList.toggle('active', !!UICFG.showMachine); b.setAttribute('aria-pressed', UICFG.showMachine ? 'true' : 'false'); }
 }
+// Saved materials (Clint, 2026-12-04: "load a template that has certain material dimensions already set up"): the
+// boards he cuts again and again, picked in Job setup to fill in its size, thickness, XY zero and Z zero at once.
+// Kept on this computer for every drawing (UICFG.materials, sizes in mm), not in a drawing. Picking one is one Undo
+// step; the thickness goes the way a typed one does (stockThickSet), so toolpaths it affects are worked out again.
+// What isn't kept: the units (the drawing's own), Lift inside a part and where the material sits on the machine.
+var MAT_MAX = 50;
+
+function matList(){ return Array.isArray(UICFG.materials) ? UICFG.materials : (UICFG.materials = []); }
+// A saved material as it would be kept: checked, so a damaged entry is never used
+function matClean(p){
+  if (!p || typeof p !== 'object' || typeof p.name !== 'string' || !p.name.trim() || !(p.w > 0) || !(p.h > 0)) return null;
+  var o = p.origin === 'corner' ? 'fl' : p.origin;
+  return {name: p.name.trim().slice(0, 60), w: +p.w, h: +p.h, t: p.t > 0 ? +p.t : 0,
+          origin: ORIGIN_NAMES[o] ? o : 'fl', zero: p.zero === 'bottom' ? 'bottom' : 'top'};
+}
+// The material as Job setup has it now
+function matNow(name){
+  var st = DOC.stock;
+  return matClean({name: name || 'x', w: st.w, h: st.h, t: st.t, origin: originKey(), zero: st.zero});
+}
+var MAT_NEAR = 0.005;                                          // mm: a size typed in inches comes back a hair off
+function matSame(a, b){
+  return !!a && !!b && Math.abs(a.w - b.w) < MAT_NEAR && Math.abs(a.h - b.h) < MAT_NEAR && Math.abs(a.t - b.t) < MAT_NEAR &&
+         a.origin === b.origin && a.zero === b.zero;
+}
+// "48 × 46 × 1 in", in the drawing's units; no thickness, no third number
+function matSay(p, u){
+  u = u || stockUnits();
+  var f = function (mm) { return fmtStockLen(mm, u); };
+  return f(p.w) + ' × ' + f(p.h) + (p.t > 0 ? ' × ' + f(p.t) : '') + ' ' + (u === 'in' ? 'in' : 'mm');
+}
+function matSayAll(p){
+  return matSay(p) + (p.t > 0 ? '' : ' (no thickness saved)') + ', XY zero at the ' + ORIGIN_NAMES[p.origin] +
+         ', Z zero ' + (p.zero === 'bottom' ? 'on the spoilboard' : 'on top of the material');
+}
+
+// Use a saved material: one Undo step for all of it. A thickness not saved leaves the one set alone.
+function matUse(i){
+  var p = matClean(matList()[i]);
+  if (!p) return Promise.resolve(false);
+  if (matSame(p, Object.assign(matNow(), p.t > 0 ? {} : {t: 0}))) { matSync(); return Promise.resolve(false); }
+  pushUndo('Material: ' + p.name);
+  DOC.stock.w = p.w; DOC.stock.h = p.h;                        // in Job setup's order: the size, as typed in its boxes,
+  setJobOrigin(p.origin, true);                                // then XY zero, which keeps parts where they are on the material
+  DOC.stock.zero = p.zero;
+  var done = function () {
+    syncStockUI(); persist(); renderToolpathPanel(); fitStock(); draw();
+    toast('ok', 'Material: ' + p.name, matSayAll(p) + '. Undo takes it back.');
+    return true;
+  };
+  if (p.t > 0 && Math.abs((DOC.stock.t || 0) - p.t) >= 1e-9)
+    return stockThickSet(p.t, fmtStockLen(p.t, stockUnits()), true).then(done);
+  return Promise.resolve(done());
+}
+// Keep what Job setup has now under a name; the same name again asks before replacing it
+function matSave(name){
+  name = String(name || '').trim();
+  if (!name){ toast('warn', 'Give it a name', 'Something you’ll know it by, like “Walnut slab” or “½ ply”.'); return Promise.resolve(false); }
+  var p = matNow(name), list = matList();
+  var at = list.findIndex(function (q) { return q && String(q.name).trim().toLowerCase() === name.toLowerCase(); });
+  var keep = function () {
+    if (at >= 0) list[at] = p; else {
+      if (list.length >= MAT_MAX){ toast('warn', 'Too many saved materials', 'Forget one you no longer use, then save this one.'); return false; }
+      list.push(p);
+    }
+    list.sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+    uiCfgSave(); matNameHide(); matSync();
+    toast('ok', 'Saved “' + p.name + '”', matSayAll(p) + '. Pick it in Job setup for any drawing.');
+    return true;
+  };
+  if (at < 0) return Promise.resolve(keep());
+  return uiDialog({title: 'Replace “' + list[at].name + '”?',
+                   body: 'You have a saved material by that name: ' + (matClean(list[at]) ? matSayAll(matClean(list[at])) : 'it can’t be read') +
+                         '.\n\nReplace it with ' + matSayAll(p) + '?',
+                   ok: 'Replace it', cancel: 'Keep the old one'}).then(function (ok) { return ok ? keep() : false; });
+}
+function matForget(i){
+  var list = matList(), p = list[i];
+  if (!p) return Promise.resolve(false);
+  return uiDialog({title: 'Forget “' + p.name + '”?', body: 'It comes off the list of saved materials. Drawings already using it keep their material.',
+                   ok: 'Forget it', cancel: 'Keep it', danger: true}).then(function (ok) {
+    if (!ok) return false;
+    list.splice(i, 1); uiCfgSave(); matSync();
+    return true;
+  });
+}
+
+// Job setup's Saved materials row: the list shows the one that matches the material now, if any
+function matSync(){
+  var sel = document.getElementById('stkMat');
+  if (!sel) return;
+  var now = matNow(), list = matList(), on = -1;
+  sel.textContent = '';
+  var first = document.createElement('option');
+  first.value = '';
+  first.textContent = list.length ? 'Choose a saved material…' : 'None saved yet';
+  sel.appendChild(first);
+  list.forEach(function (q, i) {
+    var p = matClean(q); if (!p) return;
+    var o = document.createElement('option');
+    o.value = String(i); o.textContent = p.name; o.title = matSayAll(p);
+    sel.appendChild(o);
+    if (on < 0 && matSame(p, p.t > 0 ? now : Object.assign({}, now, {t: 0}))) on = i;
+  });
+  sel.value = on >= 0 ? String(on) : '';
+  sel.disabled = !list.length;
+  document.getElementById('stkMatForget').disabled = on < 0;
+  var say = document.getElementById('stkMatSay');
+  say.textContent = on >= 0 ? matSayAll(matClean(list[on])) + '.' : '';
+  say.hidden = on < 0;
+}
+function matNameShow(){
+  var row = document.getElementById('stkMatNameRow'), inp = document.getElementById('stkMatName');
+  row.hidden = false;
+  var on = document.getElementById('stkMat').value;           // a saved one picked: its name, to update it; else the size
+  inp.value = on !== '' && matList()[+on] ? matList()[+on].name : matSay(matNow());
+  inp.focus(); if (inp.select) inp.select();
+}
+function matNameHide(){ document.getElementById('stkMatNameRow').hidden = true; }
+function matWire(){
+  var sel = document.getElementById('stkMat'), inp = document.getElementById('stkMatName');
+  sel.addEventListener('change', function () { if (sel.value !== '') matUse(+sel.value).then(matSync); });
+  document.getElementById('stkMatForget').addEventListener('click', function () { if (sel.value !== '') matForget(+sel.value); });
+  document.getElementById('stkMatSave').addEventListener('click', matNameShow);
+  document.getElementById('stkMatOk').addEventListener('click', function () { matSave(inp.value); });
+  document.getElementById('stkMatCancel').addEventListener('click', matNameHide);
+  inp.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter'){ e.preventDefault(); matSave(inp.value); }
+    else if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); matNameHide(); }
+  });
+  matSync();
+}
 /* ============================================================
    LAYERS
    Every shape and reference image belongs to a layer. Hidden layers aren't drawn, picked or
@@ -14866,6 +15013,7 @@ function syncStockUI(){
   document.getElementById('stkT').value = DOC.stock.t > 0 ? fmtStockLen(DOC.stock.t, u) : '';
   document.getElementById('stkZ').value = DOC.stock.zero === 'bottom' ? 'bottom' : 'top';
   document.getElementById('stkHop').value = DOC.stock.hop > 0 ? fmtStockLen(DOC.stock.hop, u) : '';
+  if (typeof matSync === 'function') matSync();              // the saved material this is, if any
   var eq = document.getElementById('stkEq');
   eq.textContent = u === 'in'
     ? '= ' + DOC.stock.w.toFixed(2) + ' \u00d7 ' + DOC.stock.h.toFixed(2) + ' mm in the drawing. Fractions work: 12 1/2 or 3/4.'
@@ -21303,6 +21451,7 @@ function uiCfgLoad(){
       if (c.libMachine) UICFG.libMachine = c.libMachine;
       if (typeof c.libMaterial === 'string') UICFG.libMaterial = c.libMaterial;
       if (c.lastTextH > 0) UICFG.lastTextH = c.lastTextH;
+      if (Array.isArray(c.materials)) UICFG.materials = c.materials.map(matClean).filter(Boolean);   // saved materials (material-presets.js)
       if (c.tabs && typeof c.tabs === 'object') UICFG.tabs = c.tabs;   // checked where it's used (cutTabsStart)
       if (c.lastOffset > 0) UICFG.lastOffset = c.lastOffset;           // the tool panels, as last used: checked where they open
       if (c.polySize && c.polySize.v > 0) UICFG.polySize = c.polySize;
@@ -21632,7 +21781,7 @@ function wire(){
   buildToolPanel();
   wirePanel();
   unsavedWire();
-  clipWire(); selBoxWire(); woodWire(); tplWire(); paramPanelWire(); histWire();
+  clipWire(); selBoxWire(); woodWire(); tplWire(); paramPanelWire(); histWire(); matWire();
   keysWire();
   fit();
 
@@ -21666,35 +21815,10 @@ function wire(){
                 body: 'You typed “' + raw + '” with Job setup in ' + (stockUnits() === 'in' ? 'inches' : 'millimetres') + ': that makes the material ' +
                       thickSay(t) + ' thick. That’s more than most machines’ Z can reach, and through cuts would go all the way down it.\n\n' +
                       'If you meant ' + raw + ' ' + (stockUnits() === 'in' ? 'mm' : 'in') + ', press Change it, switch the units beside the thickness, and type it again.',
-                ok: 'Use ' + thickSay(t), cancel: 'Change it'}).then(function (ok) { if (ok) apply(); else syncStockUI(); });
+                ok: 'Use ' + thickSay(t), cancel: 'Change it'}).then(function (ok) { if (ok) stockThickSet(t, raw); else syncStockUI(); });
       return;
     }
-    apply();
-    function apply(){
-    var pastBefore = [], histSaid = null;                           // to name toolpaths a thinner material puts through it
-    var usesMaterial = function (e) { return paramNamesIn(e).indexOf(PARAM_BUILTIN) >= 0; };
-    var steps = [{label: 'Checking the toolpaths', fn: function () { pastBefore = tpPastIds(); }},
-                 {label: 'The new thickness', fn: function () {
-                   var hist = paramStepsList().some(function (st) { return Object.keys(st.exprs).some(function (k) { return usesMaterial(st.exprs[k].e); }); });
-                   var before = hist ? histLineCopy() : null;       // steps using "material" are done again: one Undo takes it all back
-                   if (raw && ((DOC.dims || []).some(function (d){ return d.expr && usesMaterial(d.expr); }) ||
-                       tpList().some(function (tp){ return Object.keys(tpExprsUsed(tp)).length; }) || hist)) pushUndo();   // dimensions using "material" follow it (and Undo takes the reshaping back)
-                   DOC.stock.t = t;
-                   if (hist) histSaid = histParamsApply(before, {sync: true});   // (the Working panel is up already)
-                   paramsSayFailed(paramsApplyDims());
-                   tpParamsApply();
-                 }}];
-    tpList().forEach(function (tp) {
-      steps.push({label: tp.name, fn: function () { if (camReady() && tp.moves && tpStale(tp)) tpGenerate(tp); }});
-    });
-    steps.push({label: 'Done', fn: function () {
-      histParamsSay(histSaid);
-      tpPastNotice(pastBefore);
-      syncStockUI(); persist(); renderToolpathPanel(); draw();
-    }});
-    busyRun('Working out the toolpaths for the new thickness…', steps)
-      .catch(function (err) { toast('err', 'Something went wrong', String((err && err.message) || err)); syncStockUI(); renderToolpathPanel(); draw(); });
-    }
+    stockThickSet(t, raw);
   });
   document.getElementById('stkZ').addEventListener('change', function(e){
     DOC.stock.zero = e.target.value; persist(); renderToolpathPanel(); draw();
@@ -22703,6 +22827,34 @@ document.addEventListener('DOMContentLoaded', function(){
   document.getElementById('verSub').textContent = 'precision 2D sketcher — v' + DESIGN_VERSION;
   fileStateShow();                                      // the file open, and whether it has changed, in the title too
 });
+// A new material thickness (mm; 0 for not set), as typed (raw) or from a saved material: what depends on it is done
+// again (dimensions and history steps using "material", toolpaths it puts out of date), under the Working panel.
+// undone: an Undo step was made already (a saved material makes one for all it changes), so none is made here.
+function stockThickSet(t, raw, undone){
+  var pastBefore = [], histSaid = null;                           // to name toolpaths a thinner material puts through it
+  var usesMaterial = function (e) { return paramNamesIn(e).indexOf(PARAM_BUILTIN) >= 0; };
+  var steps = [{label: 'Checking the toolpaths', fn: function () { pastBefore = tpPastIds(); }},
+               {label: 'The new thickness', fn: function () {
+                 var hist = paramStepsList().some(function (st) { return Object.keys(st.exprs).some(function (k) { return usesMaterial(st.exprs[k].e); }); });
+                 var before = hist ? histLineCopy() : null;       // steps using "material" are done again: one Undo takes it all back
+                 if (!undone && raw && ((DOC.dims || []).some(function (d){ return d.expr && usesMaterial(d.expr); }) ||
+                     tpList().some(function (tp){ return Object.keys(tpExprsUsed(tp)).length; }) || hist)) pushUndo();   // dimensions using "material" follow it (and Undo takes the reshaping back)
+                 DOC.stock.t = t;
+                 if (hist) histSaid = histParamsApply(before, {sync: true});   // (the Working panel is up already)
+                 paramsSayFailed(paramsApplyDims());
+                 tpParamsApply();
+               }}];
+  tpList().forEach(function (tp) {
+    steps.push({label: tp.name, fn: function () { if (camReady() && tp.moves && tpStale(tp)) tpGenerate(tp); }});
+  });
+  steps.push({label: 'Done', fn: function () {
+    histParamsSay(histSaid);
+    tpPastNotice(pastBefore);
+    syncStockUI(); persist(); renderToolpathPanel(); draw();
+  }});
+  return busyRun('Working out the toolpaths for the new thickness…', steps)
+    .catch(function (err) { toast('err', 'Something went wrong', String((err && err.message) || err)); syncStockUI(); renderToolpathPanel(); draw(); });
+}
 </script>
 <!-- the desktop app's update notice (only in the app: in a browser it shows nothing) -->
 <script>

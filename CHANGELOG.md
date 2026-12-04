@@ -1538,6 +1538,21 @@ The controller is the authority on the machine, so anything it reports is used r
 
 ## 454 Design
 
+### 0.172.0 — saved materials in Job setup
+Asked for by Clint, 2026-12-04: "load a template that has certain material dimensions already set up".
+- **Saved materials.** Job setup has a **Saved** list at the top. **Save as…** keeps the size, thickness, XY zero and Z
+  zero set below under a name (the size, to start with); picking one fills them all in, as one Undo step. They're kept
+  on this computer for every drawing (`UICFG.materials`, in mm; `material-presets.js`), not in a drawing. A thickness is
+  set the way a typed one is, so toolpaths it affects are worked out again (`stockThickSet`, moved out of the box's
+  handler unchanged); the size is set before XY zero, as in Job setup, so parts stay where they are from the corner. The
+  list shows the saved material the drawing's matches, if any. The same name again asks before replacing; Forget asks.
+  Not kept: the units (the drawing's own), Lift inside a part, and where the material sits on the machine.
+- **Undo and Redo bring Job setup's boxes up to date** if it's open. They were only read again when it was opened.
+- **Rows Job setup hides stay hidden.** The machine's Size boxes showed when the cutting area came from 454 Control or a
+  listed machine, and "In from that corner" with the material in the centre: the rule laying out the rows came after the
+  one hiding them.
+(tests material-presets.test.mjs)
+
 ### 0.171.0 — tabs stay with their shapes, and a shape left behind is said **(machine)**
 Found 2026-12-01, looking into Clint's letter Q, cut with its inner outline 1" out of place. The G-code was right: only
 the outer outline had been selected when it was centred in the material. Looking turned up faults in the tabs.

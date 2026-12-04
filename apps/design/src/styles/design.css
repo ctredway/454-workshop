@@ -110,6 +110,7 @@
   #jobModal{position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:200}
   #jobModal[hidden]{display:none}
   #jobMachCustom[hidden],#jobMOffRow[hidden]{display:none}
+  #stkMat{flex:1;min-width:0}                             /* Saved materials: the list takes what its buttons leave */
   #jobPanel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:20px 24px;min-width:360px;max-width:460px;box-shadow:0 10px 40px rgba(0,0,0,0.5)}
   #stkOriginPick{position:relative;width:132px;height:84px;border:1.5px solid var(--faint);border-radius:3px;background:var(--panel-deep);margin:18px 18px 26px 22px}   /* its corner buttons stand 13px outside the box: leave them room */
   #stkOriginPick button{position:absolute;width:26px;height:26px;padding:0;font-size:13px;line-height:1;border-radius:4px}
@@ -129,6 +130,7 @@
   #settingsPanel input[type=number]{width:70px}
   #jobPanel .srow input[type=text]{width:84px}           /* Job setup's number boxes: text inputs, so its own rule */
   #jobPanel .srow{flex-wrap:wrap}
+  #jobPanel .srow[hidden]{display:none}                   /* after the rule above, or a hidden row still shows (the machine's Size row always did) */
   #stkW,#stkH{width:74px;font-family:var(--mono)}
   #settingsPanel input[type=color]{width:38px;height:24px;padding:0;border:1px solid var(--line);border-radius:4px;background:none;cursor:pointer}
   #nestModal{position:fixed;inset:0;background:rgba(0,0,0,0.12);display:flex;align-items:flex-start;justify-content:flex-end;padding:72px 24px 0 0;z-index:200}

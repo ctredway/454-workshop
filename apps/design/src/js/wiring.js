@@ -6,7 +6,7 @@ function wire(){
   buildToolPanel();
   wirePanel();
   unsavedWire();
-  clipWire(); selBoxWire(); woodWire(); tplWire(); paramPanelWire(); histWire();
+  clipWire(); selBoxWire(); woodWire(); tplWire(); paramPanelWire(); histWire(); matWire();
   keysWire();
   fit();
 
@@ -40,35 +40,10 @@ function wire(){
                 body: 'You typed “' + raw + '” with Job setup in ' + (stockUnits() === 'in' ? 'inches' : 'millimetres') + ': that makes the material ' +
                       thickSay(t) + ' thick. That’s more than most machines’ Z can reach, and through cuts would go all the way down it.\n\n' +
                       'If you meant ' + raw + ' ' + (stockUnits() === 'in' ? 'mm' : 'in') + ', press Change it, switch the units beside the thickness, and type it again.',
-                ok: 'Use ' + thickSay(t), cancel: 'Change it'}).then(function (ok) { if (ok) apply(); else syncStockUI(); });
+                ok: 'Use ' + thickSay(t), cancel: 'Change it'}).then(function (ok) { if (ok) stockThickSet(t, raw); else syncStockUI(); });
       return;
     }
-    apply();
-    function apply(){
-    var pastBefore = [], histSaid = null;                           // to name toolpaths a thinner material puts through it
-    var usesMaterial = function (e) { return paramNamesIn(e).indexOf(PARAM_BUILTIN) >= 0; };
-    var steps = [{label: 'Checking the toolpaths', fn: function () { pastBefore = tpPastIds(); }},
-                 {label: 'The new thickness', fn: function () {
-                   var hist = paramStepsList().some(function (st) { return Object.keys(st.exprs).some(function (k) { return usesMaterial(st.exprs[k].e); }); });
-                   var before = hist ? histLineCopy() : null;       // steps using "material" are done again: one Undo takes it all back
-                   if (raw && ((DOC.dims || []).some(function (d){ return d.expr && usesMaterial(d.expr); }) ||
-                       tpList().some(function (tp){ return Object.keys(tpExprsUsed(tp)).length; }) || hist)) pushUndo();   // dimensions using "material" follow it (and Undo takes the reshaping back)
-                   DOC.stock.t = t;
-                   if (hist) histSaid = histParamsApply(before, {sync: true});   // (the Working panel is up already)
-                   paramsSayFailed(paramsApplyDims());
-                   tpParamsApply();
-                 }}];
-    tpList().forEach(function (tp) {
-      steps.push({label: tp.name, fn: function () { if (camReady() && tp.moves && tpStale(tp)) tpGenerate(tp); }});
-    });
-    steps.push({label: 'Done', fn: function () {
-      histParamsSay(histSaid);
-      tpPastNotice(pastBefore);
-      syncStockUI(); persist(); renderToolpathPanel(); draw();
-    }});
-    busyRun('Working out the toolpaths for the new thickness…', steps)
-      .catch(function (err) { toast('err', 'Something went wrong', String((err && err.message) || err)); syncStockUI(); renderToolpathPanel(); draw(); });
-    }
+    stockThickSet(t, raw);
   });
   document.getElementById('stkZ').addEventListener('change', function(e){
     DOC.stock.zero = e.target.value; persist(); renderToolpathPanel(); draw();
@@ -1077,3 +1052,31 @@ document.addEventListener('DOMContentLoaded', function(){
   document.getElementById('verSub').textContent = 'precision 2D sketcher — v' + DESIGN_VERSION;
   fileStateShow();                                      // the file open, and whether it has changed, in the title too
 });
+// A new material thickness (mm; 0 for not set), as typed (raw) or from a saved material: what depends on it is done
+// again (dimensions and history steps using "material", toolpaths it puts out of date), under the Working panel.
+// undone: an Undo step was made already (a saved material makes one for all it changes), so none is made here.
+function stockThickSet(t, raw, undone){
+  var pastBefore = [], histSaid = null;                           // to name toolpaths a thinner material puts through it
+  var usesMaterial = function (e) { return paramNamesIn(e).indexOf(PARAM_BUILTIN) >= 0; };
+  var steps = [{label: 'Checking the toolpaths', fn: function () { pastBefore = tpPastIds(); }},
+               {label: 'The new thickness', fn: function () {
+                 var hist = paramStepsList().some(function (st) { return Object.keys(st.exprs).some(function (k) { return usesMaterial(st.exprs[k].e); }); });
+                 var before = hist ? histLineCopy() : null;       // steps using "material" are done again: one Undo takes it all back
+                 if (!undone && raw && ((DOC.dims || []).some(function (d){ return d.expr && usesMaterial(d.expr); }) ||
+                     tpList().some(function (tp){ return Object.keys(tpExprsUsed(tp)).length; }) || hist)) pushUndo();   // dimensions using "material" follow it (and Undo takes the reshaping back)
+                 DOC.stock.t = t;
+                 if (hist) histSaid = histParamsApply(before, {sync: true});   // (the Working panel is up already)
+                 paramsSayFailed(paramsApplyDims());
+                 tpParamsApply();
+               }}];
+  tpList().forEach(function (tp) {
+    steps.push({label: tp.name, fn: function () { if (camReady() && tp.moves && tpStale(tp)) tpGenerate(tp); }});
+  });
+  steps.push({label: 'Done', fn: function () {
+    histParamsSay(histSaid);
+    tpPastNotice(pastBefore);
+    syncStockUI(); persist(); renderToolpathPanel(); draw();
+  }});
+  return busyRun('Working out the toolpaths for the new thickness…', steps)
+    .catch(function (err) { toast('err', 'Something went wrong', String((err && err.message) || err)); syncStockUI(); renderToolpathPanel(); draw(); });
+}

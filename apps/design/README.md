@@ -51,6 +51,7 @@ version is in `src/js/version.js`.
 | `js/dxf-export.js` | 99 | Export DXF |
 | `js/svg-export.js` | 88 | Export SVG |
 | `js/machine-area.js` | 96 | the machine’s cutting area |
+| `js/material-presets.js` | 132 | Saved materials in Job setup: size, thickness, XY and Z zero, kept on this computer |
 | `js/layers.js` | 140 | layers and the Layers tab |
 | `js/image-trace.js` | 287 | tracing an image into outlines |
 | `js/vcarve-toolpaths.js` | 224 | turning VCarve’s toolpaths into editable 454 toolpaths |

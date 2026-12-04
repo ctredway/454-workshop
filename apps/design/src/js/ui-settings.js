@@ -38,6 +38,7 @@ function uiCfgLoad(){
       if (c.libMachine) UICFG.libMachine = c.libMachine;
       if (typeof c.libMaterial === 'string') UICFG.libMaterial = c.libMaterial;
       if (c.lastTextH > 0) UICFG.lastTextH = c.lastTextH;
+      if (Array.isArray(c.materials)) UICFG.materials = c.materials.map(matClean).filter(Boolean);   // saved materials (material-presets.js)
       if (c.tabs && typeof c.tabs === 'object') UICFG.tabs = c.tabs;   // checked where it's used (cutTabsStart)
       if (c.lastOffset > 0) UICFG.lastOffset = c.lastOffset;           // the tool panels, as last used: checked where they open
       if (c.polySize && c.polySize.v > 0) UICFG.polySize = c.polySize;

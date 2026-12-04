@@ -185,7 +185,8 @@ SHOTS.push(
       const top = document.querySelector('#tpPanel .rpTabs').getBoundingClientRect(), add = document.getElementById('layerAdd').getBoundingClientRect();
       return { x: top.left, y: top.top, width: top.width, height: add.bottom - top.top + 12 };` },
   { name: 'design-job-setup', page: 'design.html', size: [1400, 1000],
-    setup: SIGN_SETUP + ` document.getElementById('jobBtn').click(); await wait(300);`, capture: { selector: '#jobPanel', pad: 0 } },
+    setup: SIGN_SETUP + ` UICFG.materials = [{name: 'Half ply', w: 609.6, h: 609.6, t: 12.7, origin: 'fl', zero: 'top'}, {name: 'Walnut slab', w: 1219.2, h: 1168.4, t: 25.4, origin: 'center', zero: 'bottom'}];
+      document.getElementById('jobBtn').click(); await wait(300);`, capture: { selector: '#jobPanel', pad: 0 } },
   { name: 'design-settings', page: 'design.html', size: [1400, 1000],
     setup: `document.getElementById('settingsBtn').click(); await wait(300);`, capture: { selector: '#settingsPanel', pad: 0 } },
   { name: 'design-tool-library', page: 'design.html', size: [1400, 1000],

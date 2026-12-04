@@ -89,4 +89,5 @@ function docRestore(str){
   DOC.toolpaths.forEach(function (tp) { if (keep[tp.id]){ tp.hidden = keep[tp.id].hidden; tp.exclude = keep[tp.id].exclude; } });
   tpRebuildAll();
   if (typeof renderToolpathPanel === 'function') renderToolpathPanel();
+  if (typeof syncStockUI === 'function') syncStockUI();           // Job setup's boxes, and the saved material it matches
 }

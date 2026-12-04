@@ -13,10 +13,11 @@ function stockRect(){
   var y0 = o === 'center' ? -st.h/2 : (o === 'bl' || o === 'br') ? -st.h : 0;
   return {x0:x0, y0:y0, x1:x0+st.w, y1:y0+st.h};
 }
-// Move XY zero without moving the parts on the material: everything shifts with the material.
-function setJobOrigin(o){
+// Move XY zero without moving the parts on the material: everything shifts with the material. undone: an Undo step
+// was made already (a saved material makes one for all it changes).
+function setJobOrigin(o, undone){
   if (o === originKey()) return;
-  pushUndo();
+  if (!undone) pushUndo();
   var before = stockRect();
   DOC.stock.origin = o;
   var after = stockRect(), dx = after.x0 - before.x0, dy = after.y0 - before.y0;
