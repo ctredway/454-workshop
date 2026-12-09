@@ -33,6 +33,10 @@ quiet guards that don't change that process; any unavoidable difference is flagg
 
 ## 454 Workshop (the desktop app, in testing)
 
+### 0.7.0-beta.10 — a Nest step can be changed on the History bar
+- Includes Design 0.175.0: a Nest step keeps its settings, and Change… on the History bar lays the parts out again with
+  new copies, spacing, edge margin, rotation or As many as fit.
+
 ### 0.7.0-beta.9 — Nest: copies as typed, and As many as fit
 - Includes Design 0.174.0: Copies of each in the Nest panel takes effect as it's typed (it needed Apply to all pressed,
   and without it each part was nested once), and As many as fit fills the material and says how many fit.
