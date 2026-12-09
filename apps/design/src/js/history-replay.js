@@ -187,6 +187,23 @@ var HIST_OPS = {
     },
     run: function (r, idx) { arrayMake(r, idx); return true; }
   },
+  nest: {                       // Nest (nesting.js): the parts' copies, spacing, edge margin, rotation, As many as fit
+    name: function () { return 'Nest'; },
+    fields: function (r) {
+      var same = Array.isArray(r.qty) && r.qty.length > 0 && r.qty.every(function (q) { return q === r.qty[0]; });
+      return [{k: 'gap', label: 'Spacing', kind: 'len', atLeast: 0}, {k: 'margin', label: 'Edge margin', kind: 'len', atLeast: 0},
+              {k: 'rot', label: 'Rotation', kind: 'choice', options: [['any', 'Any angle'], ['90', '90\u00b0 steps'], ['none', 'None']]},
+              {k: 'fill', label: 'As many as fit', kind: 'choice', options: [[false, 'No'], [true, 'Yes']]}]
+        .concat(same ? [{k: 'each', label: 'Copies of each', kind: 'count', lo: 1}] : []);
+    },
+    value: function (r, k) { return k === 'each' ? r.qty[0] : r[k]; },
+    set: function (r, v) {
+      var o = Object.assign({}, r, v);
+      if ('each' in v){ o.qty = r.qty.map(function () { return v.each; }); delete o.each; }
+      return o;
+    },
+    run: function (r, idx) { return nestRedo(r, idx); }
+  },
   filletAll: {
     name: function (r) { return (r.kind === 'dogbone' ? 'Dog-bone corners ' : r.kind === 'tbone' ? 'T-bone corners ' : 'Fillet corners ') + histLen(r.r); },
     fields: function () { return [{k: 'r', label: 'Radius', kind: 'len', min: 0}]; },
@@ -339,6 +356,10 @@ var HIST_COUNT_MAX = 500;
 function histFieldRead(f, raw){
   raw = String(raw).trim();
   if (f.kind === 'text') return {v: raw};
+  if (f.kind === 'choice'){
+    for (var c = 0; c < f.options.length; c++) if (String(f.options[c][0]) === raw) return {v: f.options[c][0]};
+    return {why: 'choose one from the list.'};
+  }
   var v, names = false, r;
   if (f.kind === 'len'){
     v = lenInPlain(raw);
@@ -355,8 +376,11 @@ function histFieldRead(f, raw){
 // Why a value can't be used for a field ('' if it can)
 function histFieldBad(f, v){
   if (!isFinite(v)) return 'type a number, such as 50 or 12.5, or a parameter.';
-  if (f.kind === 'count' && (Math.abs(v - Math.round(v)) > 1e-9 || v < 2 || v > HIST_COUNT_MAX))
-    return 'it comes to ' + parseFloat(v.toFixed(4)) + ', and it has to be a whole number from 2 to ' + HIST_COUNT_MAX + '.';
+  var lo = f.lo !== undefined ? f.lo : 2;
+  if (f.kind === 'count' && (Math.abs(v - Math.round(v)) > 1e-9 || v < lo || v > HIST_COUNT_MAX))
+    return 'it comes to ' + parseFloat(v.toFixed(4)) + ', and it has to be a whole number from ' + lo + ' to ' + HIST_COUNT_MAX + '.';
+  if (f.atLeast !== undefined && v < f.atLeast - 1e-9)
+    return 'it comes to ' + (f.kind === 'len' ? fmtDisp(v) + ' ' + unitTag() : parseFloat(v.toFixed(4))) + ', and it has to be ' + f.atLeast + ' or more.';
   if (f.min !== null && f.min !== undefined && !(v > f.min))
     return 'it comes to ' + (f.kind === 'len' ? fmtDisp(v) + ' ' + unitTag() : f.kind === 'pct' ? parseFloat((v * 100).toFixed(3)) + '%' : parseFloat(v.toFixed(4))) + ', and it has to be more than 0.';
   return '';
@@ -446,9 +470,9 @@ function histEditInfo(L, i){
     var op = HIST_OPS[st.recipe.op];
     if (!op.fields(st.recipe).length) return null;
     return {title: st.name || op.name(st.recipe),
-            fields: op.fields(st.recipe).map(function (f) { return Object.assign({value: st.recipe[f.k], expr: st.exprs && st.exprs[f.k]}, f); }),
+            fields: op.fields(st.recipe).map(function (f) { return Object.assign({value: op.value ? op.value(st.recipe, f.k) : st.recipe[f.k], expr: st.exprs && st.exprs[f.k]}, f); }),
             change: function (s, v) {
-              var r = Object.assign({}, s.recipe, v);
+              var r = op.set ? op.set(s.recipe, v) : Object.assign({}, s.recipe, v);
               s.recipe = r; s.name = op.name(r);
             }};
   }
@@ -601,7 +625,7 @@ function histEditOpen(i, chip){
     if (st && st.recipe && HIST_OPS[st.recipe.op])
       toast('info', 'Nothing to change in this step', 'It has no numbers of its own. When you change a step before it, it\u2019s done again on its shapes as they are then.');
     else
-      toast('info', 'This step can\u2019t be changed', 'Steps that drew a rectangle, circle, line or text, and fillets, offsets, arrays, moves, resizes, rotations, stretches and points moved, can be changed. Others can be gone back to, not changed (yet).');
+      toast('info', 'This step can\u2019t be changed', 'Steps that drew a rectangle, circle, line or text, and fillets, offsets, arrays, nests, moves, resizes, rotations, stretches and points moved, can be changed. Others can be gone back to, not changed (yet).');
     return;
   }
   histEditClose();
@@ -615,6 +639,19 @@ function histEditOpen(i, chip){
   info.fields.forEach(function (f) {
     var row = document.createElement('label'); row.className = 'heRow';
     var t = document.createElement('span'); t.textContent = f.label; row.appendChild(t);
+    if (f.kind === 'choice'){                             // a list to choose from (Nest's rotation)
+      var sel = document.createElement('select');
+      f.options.forEach(function (o) {
+        var op = document.createElement('option'); op.value = String(o[0]); op.textContent = o[1];
+        if (o[0] === f.value) op.selected = true;
+        sel.appendChild(op);
+      });
+      sel.value = String(f.value);
+      row.appendChild(sel); row.appendChild(document.createElement('span'));
+      box.appendChild(row);
+      inputs.push({f: f, inp: sel});
+      return;
+    }
     var inp = document.createElement('input'); inp.type = 'text'; inp.autocomplete = 'off';
     if (f.kind !== 'text') inp.inputMode = 'decimal';
     var shown = f.kind === 'len' ? fmtDisp(f.value) : f.kind === 'deg' ? String(parseFloat((+f.value).toFixed(3))) :
@@ -665,7 +702,7 @@ function histEditOpen(i, chip){
   document.getElementById('canvasWrap').appendChild(box);
   if (chip && chip.offsetLeft !== undefined){
     var bar = document.getElementById('histBar'), list = document.getElementById('histSteps');
-    box.style.left = Math.max(10, Math.min(bar.offsetLeft + chip.offsetLeft - list.scrollLeft, bar.offsetLeft + bar.offsetWidth - 280)) + 'px';
+    box.style.left = Math.max(10, Math.min(bar.offsetLeft + chip.offsetLeft - list.scrollLeft, bar.offsetLeft + bar.offsetWidth - 310)) + 'px';
   }
   if (inputs[0]){ inputs[0].inp.focus(); if (inputs[0].inp.select) inputs[0].inp.select(); }
 }

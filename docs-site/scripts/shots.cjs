@@ -91,6 +91,13 @@ const SHOTS = [
   { name: 'design-nest-panel', page: 'design.html', size: [1300, 900],
     setup: `drawing(300, 200, [{ t: 'rect', x: 20, y: 20, w: 60, h: 40 }]); SEL = [0]; openNestDialog(); await wait(250);`,
     capture: { selector: '#nestPanel', pad: 0 } },
+  { name: 'design-history-nest', page: 'design.html', size: [1300, 900],
+    setup: `drawing(300, 200, [{ t: 'rect', x: 20, y: 20, w: 60, h: 40 }]); SEL = [0]; openNestDialog(); await wait(250);
+      document.getElementById('nestAll').value = '6'; document.getElementById('nestAll').dispatchEvent(new Event('input', { bubbles: true }));
+      document.getElementById('nestGo').click(); await wait(800);
+      document.querySelectorAll('.toast, #toasts > *').forEach(t => t.remove());
+      histEditOpen(histLine().steps.length - 1, null); await wait(250);`,
+    capture: { selector: '#histEdit', pad: 0 } },
 ];
 
 // the workshop sign: a plate with drilled holes, a pocket with an island, WORKSHOP V-carved, and an

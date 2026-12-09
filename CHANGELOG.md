@@ -1548,6 +1548,19 @@ The controller is the authority on the machine, so anything it reports is used r
 
 ## 454 Design
 
+### 0.175.0 — a Nest step can be changed on the History bar
+Asked 2026-12-09: Clint couldn't change a Nest step on the History bar; its Change… was greyed out.
+- **The Nest step keeps its settings** (a recipe, as Array's does): the shapes it nested, each part's copies, the
+  spacing, edge margin, rotation and As many as fit. **Change…** shows them (Rotation and As many as fit as lists; Copies
+  of each when every part has the same number), and Nest lays the parts out again with the new ones, on the drawing as
+  it is then; the steps after it are done again. Copies made keep their ids, so a toolpath or step on one still finds it.
+- Settings it can't lay out (a margin that leaves no room; As many as fit with nothing fitting) turn the step red, as
+  any step that can't be done again, and leave the drawing as it was before it. Spacing and margin may be 0, not less.
+- Nest steps made before this version have no settings kept, so they still can't be changed: nest again to get one.
+- Tests (history-nest.test.mjs): copies changed with a later step kept, done again unchanged gives the same, a change
+  lays out as the Nest panel would with those settings, red when it can't, the box's lists and a negative spacing
+  refused, parts with different copies.
+
 ### 0.174.0 — Nest: Copies of each works as typed, and As many as fit
 Found 2026-12-09: Clint nested a pad on 48 × 32 in material with 20 in Copies of each, and it only turned the pad 90°.
 - **Copies of each sets every part's copies as it's typed.** It waited for an Apply to all button; a number typed without

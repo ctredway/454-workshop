@@ -257,6 +257,7 @@ function runNest(parts, qty, opts){
   return {placed:placed, unplaced:unplaced, util: used / (GW * GH), cell:c, capped:capped};
 }
 // As many as fit: placed and said how many. Nothing fitting changes nothing.
+var NEST_RECIPE = null;   // the settings of the nesting being placed, for its step
 function nestFillSay(parts, res){
   var n = res.placed.length;
   if (!n){
@@ -264,7 +265,7 @@ function nestFillSay(parts, res){
           'Nothing was moved. Try less spacing or margin, another rotation, or bigger material.');
     return;
   }
-  applyNest(res);
+  applyNest(res, NEST_RECIPE);
   draw();
   var each = parts.map(function(pt){ return pt.fitN || 0; });
   var none = parts.filter(function(pt){ return !pt.fitN; }).length;
@@ -275,9 +276,16 @@ function nestFillSay(parts, res){
     'About ' + Math.round(res.util * 100) + '% of the usable material is covered. Undo puts everything back.';
   toast('ok', title, detail);
 }
-// move the originals and add the copies
-function applyNest(res){
+// move the originals and add the copies: one step on the History bar, which keeps the settings (recipe) so that it
+// can be changed there and done again (HIST_OPS.nest, history-replay.js)
+function applyNest(res, recipe){
   pushUndo('Nest');
+  SEL = nestPlace(res);
+  if (recipe) histRecipe(recipe);
+  persist();
+}
+// the parts put where the nesting says, and their copies added: the shapes it moved and made
+function nestPlace(res){
   var newSel = [], sr = stockRect(), parkX = sr.x1 + 10;
   // copies must come from each part AS IT WAS, before any original is moved
   var pristine = {};
@@ -302,8 +310,25 @@ function applyNest(res){
     place(u, function(e){ moveEntity(e, dx, dy); });
     parkX += (pb2.x1 - pb2.x0) + 10;
   });
-  SEL = newSel;
-  persist();
+  return newSel;
+}
+// A Nest step done again by the History bar (Clint, 2026-12-09: "I meant Nest"), with its settings as they are now:
+// the same shapes, grouped into parts again as they are now. True, or why not.
+function nestRedo(r, idx){
+  var parts = nestParts(idx);
+  if (!Array.isArray(r.qty)) return HIST_WHY.cant;
+  if (parts.length !== r.qty.length) return 'Its shapes make ' + parts.length + (parts.length === 1 ? ' part' : ' parts') + ' now, not ' + r.qty.length + '.';
+  var res = runNest(parts, r.qty, {gap:r.gap, margin:r.margin, rot:r.rot, fill:r.fill});
+  if (res.err === 'margin') return 'The edge margin leaves no room on the material.';
+  if (r.fill && !res.placed.length) return 'None of the parts fit on the material with this spacing and edge margin.';
+  nestPlace(res);
+  return true;
+}
+// the step's settings: the shapes of the parts nested, each part's copies, and the panel's settings
+function nestRecipe(parts, qty, o){
+  var idx = [];
+  parts.forEach(function(pt){ pt.members.forEach(function(i){ idx.push(i); }); });
+  return {op:'nest', ids:histIdsOf(idx), qty:qty.slice(), gap:o.gap, margin:o.margin, rot:o.rot, fill:!!o.fill};
 }
 
 var NEST = null;   // {parts} while the nesting dialog is open
@@ -366,11 +391,13 @@ function runNestDialog(){
   if (!parts.length){ toast('info', 'Nothing to nest', 'Every part is set to 0 copies.'); return; }
   var go = document.getElementById('nestGo'); go.disabled = true; go.textContent = 'Nesting\u2026';
   setTimeout(function(){                                       // let the button repaint before the work starts
-    var res = runNest(parts, qty, {gap:gap, margin:margin, rot:rot, fill:fill});
+    var o = {gap:gap, margin:margin, rot:rot, fill:fill};
+    NEST_RECIPE = nestRecipe(parts, qty, o);
+    var res = runNest(parts, qty, o);
     closeNestDialog();
     if (res.err === 'margin'){ toast('warn', 'Margin is too big', 'The edge margin leaves no room on the material. Use a smaller margin.'); return; }
     if (fill){ nestFillSay(parts, res); return; }
-    applyNest(res);
+    applyNest(res, NEST_RECIPE);
     draw();
     var n = res.placed.length;
     if (res.unplaced.length)

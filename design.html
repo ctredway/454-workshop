@@ -709,10 +709,10 @@
   #histTip .htWhy{color:var(--err)}
   .hStep.failed{border-color:var(--err);color:var(--err);background:color-mix(in srgb, var(--err) 12%, var(--panel-deep))}
   /* changing a step: double-click it on the History bar (history-replay.js) */
-  #histEdit{position:absolute;bottom:52px;left:10px;z-index:7;width:270px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:12.5px}
+  #histEdit{position:absolute;bottom:52px;left:10px;z-index:7;width:300px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:12.5px}
   #histEdit .heHead{margin-bottom:8px}
-  #histEdit .heRow{display:grid;grid-template-columns:80px 1fr 26px;align-items:center;gap:6px;margin-bottom:6px;color:var(--muted)}
-  #histEdit .heRow input{width:100%;box-sizing:border-box}
+  #histEdit .heRow{display:grid;grid-template-columns:96px 1fr 44px;align-items:center;gap:6px;margin-bottom:6px;color:var(--muted)}
+  #histEdit .heRow input,#histEdit .heRow select{width:100%;box-sizing:border-box}
   #histEdit .heNote{margin:6px 0 8px;color:var(--muted);font-size:12px;line-height:1.4}
 
   #impModal{position:fixed;inset:0;background:rgba(10,13,17,.65);display:flex;align-items:center;justify-content:center;z-index:70}
@@ -1499,7 +1499,7 @@
 </script>
 <script>
 'use strict';
-var DESIGN_VERSION = '0.174.0'; // bump on every build — shown in the header
+var DESIGN_VERSION = '0.175.0'; // bump on every build — shown in the header
 /* ============================================================
    454 Design — geometry model
    Entities: {t:'line',x1,y1,x2,y2} {t:'circle',cx,cy,r}
@@ -3652,6 +3652,23 @@ var HIST_OPS = {
     },
     run: function (r, idx) { arrayMake(r, idx); return true; }
   },
+  nest: {                       // Nest (nesting.js): the parts' copies, spacing, edge margin, rotation, As many as fit
+    name: function () { return 'Nest'; },
+    fields: function (r) {
+      var same = Array.isArray(r.qty) && r.qty.length > 0 && r.qty.every(function (q) { return q === r.qty[0]; });
+      return [{k: 'gap', label: 'Spacing', kind: 'len', atLeast: 0}, {k: 'margin', label: 'Edge margin', kind: 'len', atLeast: 0},
+              {k: 'rot', label: 'Rotation', kind: 'choice', options: [['any', 'Any angle'], ['90', '90\u00b0 steps'], ['none', 'None']]},
+              {k: 'fill', label: 'As many as fit', kind: 'choice', options: [[false, 'No'], [true, 'Yes']]}]
+        .concat(same ? [{k: 'each', label: 'Copies of each', kind: 'count', lo: 1}] : []);
+    },
+    value: function (r, k) { return k === 'each' ? r.qty[0] : r[k]; },
+    set: function (r, v) {
+      var o = Object.assign({}, r, v);
+      if ('each' in v){ o.qty = r.qty.map(function () { return v.each; }); delete o.each; }
+      return o;
+    },
+    run: function (r, idx) { return nestRedo(r, idx); }
+  },
   filletAll: {
     name: function (r) { return (r.kind === 'dogbone' ? 'Dog-bone corners ' : r.kind === 'tbone' ? 'T-bone corners ' : 'Fillet corners ') + histLen(r.r); },
     fields: function () { return [{k: 'r', label: 'Radius', kind: 'len', min: 0}]; },
@@ -3804,6 +3821,10 @@ var HIST_COUNT_MAX = 500;
 function histFieldRead(f, raw){
   raw = String(raw).trim();
   if (f.kind === 'text') return {v: raw};
+  if (f.kind === 'choice'){
+    for (var c = 0; c < f.options.length; c++) if (String(f.options[c][0]) === raw) return {v: f.options[c][0]};
+    return {why: 'choose one from the list.'};
+  }
   var v, names = false, r;
   if (f.kind === 'len'){
     v = lenInPlain(raw);
@@ -3820,8 +3841,11 @@ function histFieldRead(f, raw){
 // Why a value can't be used for a field ('' if it can)
 function histFieldBad(f, v){
   if (!isFinite(v)) return 'type a number, such as 50 or 12.5, or a parameter.';
-  if (f.kind === 'count' && (Math.abs(v - Math.round(v)) > 1e-9 || v < 2 || v > HIST_COUNT_MAX))
-    return 'it comes to ' + parseFloat(v.toFixed(4)) + ', and it has to be a whole number from 2 to ' + HIST_COUNT_MAX + '.';
+  var lo = f.lo !== undefined ? f.lo : 2;
+  if (f.kind === 'count' && (Math.abs(v - Math.round(v)) > 1e-9 || v < lo || v > HIST_COUNT_MAX))
+    return 'it comes to ' + parseFloat(v.toFixed(4)) + ', and it has to be a whole number from ' + lo + ' to ' + HIST_COUNT_MAX + '.';
+  if (f.atLeast !== undefined && v < f.atLeast - 1e-9)
+    return 'it comes to ' + (f.kind === 'len' ? fmtDisp(v) + ' ' + unitTag() : parseFloat(v.toFixed(4))) + ', and it has to be ' + f.atLeast + ' or more.';
   if (f.min !== null && f.min !== undefined && !(v > f.min))
     return 'it comes to ' + (f.kind === 'len' ? fmtDisp(v) + ' ' + unitTag() : f.kind === 'pct' ? parseFloat((v * 100).toFixed(3)) + '%' : parseFloat(v.toFixed(4))) + ', and it has to be more than 0.';
   return '';
@@ -3911,9 +3935,9 @@ function histEditInfo(L, i){
     var op = HIST_OPS[st.recipe.op];
     if (!op.fields(st.recipe).length) return null;
     return {title: st.name || op.name(st.recipe),
-            fields: op.fields(st.recipe).map(function (f) { return Object.assign({value: st.recipe[f.k], expr: st.exprs && st.exprs[f.k]}, f); }),
+            fields: op.fields(st.recipe).map(function (f) { return Object.assign({value: op.value ? op.value(st.recipe, f.k) : st.recipe[f.k], expr: st.exprs && st.exprs[f.k]}, f); }),
             change: function (s, v) {
-              var r = Object.assign({}, s.recipe, v);
+              var r = op.set ? op.set(s.recipe, v) : Object.assign({}, s.recipe, v);
               s.recipe = r; s.name = op.name(r);
             }};
   }
@@ -4066,7 +4090,7 @@ function histEditOpen(i, chip){
     if (st && st.recipe && HIST_OPS[st.recipe.op])
       toast('info', 'Nothing to change in this step', 'It has no numbers of its own. When you change a step before it, it\u2019s done again on its shapes as they are then.');
     else
-      toast('info', 'This step can\u2019t be changed', 'Steps that drew a rectangle, circle, line or text, and fillets, offsets, arrays, moves, resizes, rotations, stretches and points moved, can be changed. Others can be gone back to, not changed (yet).');
+      toast('info', 'This step can\u2019t be changed', 'Steps that drew a rectangle, circle, line or text, and fillets, offsets, arrays, nests, moves, resizes, rotations, stretches and points moved, can be changed. Others can be gone back to, not changed (yet).');
     return;
   }
   histEditClose();
@@ -4080,6 +4104,19 @@ function histEditOpen(i, chip){
   info.fields.forEach(function (f) {
     var row = document.createElement('label'); row.className = 'heRow';
     var t = document.createElement('span'); t.textContent = f.label; row.appendChild(t);
+    if (f.kind === 'choice'){                             // a list to choose from (Nest's rotation)
+      var sel = document.createElement('select');
+      f.options.forEach(function (o) {
+        var op = document.createElement('option'); op.value = String(o[0]); op.textContent = o[1];
+        if (o[0] === f.value) op.selected = true;
+        sel.appendChild(op);
+      });
+      sel.value = String(f.value);
+      row.appendChild(sel); row.appendChild(document.createElement('span'));
+      box.appendChild(row);
+      inputs.push({f: f, inp: sel});
+      return;
+    }
     var inp = document.createElement('input'); inp.type = 'text'; inp.autocomplete = 'off';
     if (f.kind !== 'text') inp.inputMode = 'decimal';
     var shown = f.kind === 'len' ? fmtDisp(f.value) : f.kind === 'deg' ? String(parseFloat((+f.value).toFixed(3))) :
@@ -4130,7 +4167,7 @@ function histEditOpen(i, chip){
   document.getElementById('canvasWrap').appendChild(box);
   if (chip && chip.offsetLeft !== undefined){
     var bar = document.getElementById('histBar'), list = document.getElementById('histSteps');
-    box.style.left = Math.max(10, Math.min(bar.offsetLeft + chip.offsetLeft - list.scrollLeft, bar.offsetLeft + bar.offsetWidth - 280)) + 'px';
+    box.style.left = Math.max(10, Math.min(bar.offsetLeft + chip.offsetLeft - list.scrollLeft, bar.offsetLeft + bar.offsetWidth - 310)) + 'px';
   }
   if (inputs[0]){ inputs[0].inp.focus(); if (inputs[0].inp.select) inputs[0].inp.select(); }
 }
@@ -18102,6 +18139,7 @@ function runNest(parts, qty, opts){
   return {placed:placed, unplaced:unplaced, util: used / (GW * GH), cell:c, capped:capped};
 }
 // As many as fit: placed and said how many. Nothing fitting changes nothing.
+var NEST_RECIPE = null;   // the settings of the nesting being placed, for its step
 function nestFillSay(parts, res){
   var n = res.placed.length;
   if (!n){
@@ -18109,7 +18147,7 @@ function nestFillSay(parts, res){
           'Nothing was moved. Try less spacing or margin, another rotation, or bigger material.');
     return;
   }
-  applyNest(res);
+  applyNest(res, NEST_RECIPE);
   draw();
   var each = parts.map(function(pt){ return pt.fitN || 0; });
   var none = parts.filter(function(pt){ return !pt.fitN; }).length;
@@ -18120,9 +18158,16 @@ function nestFillSay(parts, res){
     'About ' + Math.round(res.util * 100) + '% of the usable material is covered. Undo puts everything back.';
   toast('ok', title, detail);
 }
-// move the originals and add the copies
-function applyNest(res){
+// move the originals and add the copies: one step on the History bar, which keeps the settings (recipe) so that it
+// can be changed there and done again (HIST_OPS.nest, history-replay.js)
+function applyNest(res, recipe){
   pushUndo('Nest');
+  SEL = nestPlace(res);
+  if (recipe) histRecipe(recipe);
+  persist();
+}
+// the parts put where the nesting says, and their copies added: the shapes it moved and made
+function nestPlace(res){
   var newSel = [], sr = stockRect(), parkX = sr.x1 + 10;
   // copies must come from each part AS IT WAS, before any original is moved
   var pristine = {};
@@ -18147,8 +18192,25 @@ function applyNest(res){
     place(u, function(e){ moveEntity(e, dx, dy); });
     parkX += (pb2.x1 - pb2.x0) + 10;
   });
-  SEL = newSel;
-  persist();
+  return newSel;
+}
+// A Nest step done again by the History bar (Clint, 2026-12-09: "I meant Nest"), with its settings as they are now:
+// the same shapes, grouped into parts again as they are now. True, or why not.
+function nestRedo(r, idx){
+  var parts = nestParts(idx);
+  if (!Array.isArray(r.qty)) return HIST_WHY.cant;
+  if (parts.length !== r.qty.length) return 'Its shapes make ' + parts.length + (parts.length === 1 ? ' part' : ' parts') + ' now, not ' + r.qty.length + '.';
+  var res = runNest(parts, r.qty, {gap:r.gap, margin:r.margin, rot:r.rot, fill:r.fill});
+  if (res.err === 'margin') return 'The edge margin leaves no room on the material.';
+  if (r.fill && !res.placed.length) return 'None of the parts fit on the material with this spacing and edge margin.';
+  nestPlace(res);
+  return true;
+}
+// the step's settings: the shapes of the parts nested, each part's copies, and the panel's settings
+function nestRecipe(parts, qty, o){
+  var idx = [];
+  parts.forEach(function(pt){ pt.members.forEach(function(i){ idx.push(i); }); });
+  return {op:'nest', ids:histIdsOf(idx), qty:qty.slice(), gap:o.gap, margin:o.margin, rot:o.rot, fill:!!o.fill};
 }
 
 var NEST = null;   // {parts} while the nesting dialog is open
@@ -18211,11 +18273,13 @@ function runNestDialog(){
   if (!parts.length){ toast('info', 'Nothing to nest', 'Every part is set to 0 copies.'); return; }
   var go = document.getElementById('nestGo'); go.disabled = true; go.textContent = 'Nesting\u2026';
   setTimeout(function(){                                       // let the button repaint before the work starts
-    var res = runNest(parts, qty, {gap:gap, margin:margin, rot:rot, fill:fill});
+    var o = {gap:gap, margin:margin, rot:rot, fill:fill};
+    NEST_RECIPE = nestRecipe(parts, qty, o);
+    var res = runNest(parts, qty, o);
     closeNestDialog();
     if (res.err === 'margin'){ toast('warn', 'Margin is too big', 'The edge margin leaves no room on the material. Use a smaller margin.'); return; }
     if (fill){ nestFillSay(parts, res); return; }
-    applyNest(res);
+    applyNest(res, NEST_RECIPE);
     draw();
     var n = res.placed.length;
     if (res.unplaced.length)
