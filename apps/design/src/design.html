@@ -71,8 +71,11 @@
       <div id="nestList"></div>
       <div class="srow">
         <label for="nestAll">Copies of each</label><input type="number" id="nestAll" min="0" step="1" value="1">
-        <button id="nestAllBtn">Apply to all</button>
       </div>
+      <div class="srow">
+        <label for="nestFill" class="nestFillLbl"><input type="checkbox" id="nestFill"> As many as fit</label>
+      </div>
+      <p class="snote">Fills the material with copies, a copy of each part in turn, and says how many fit. Undo takes them away.</p>
       <div class="srow">
         <label for="nestGap">Spacing</label><input type="number" id="nestGap" min="0" step="0.5"> <span class="unit">mm</span>
         <label for="nestMargin" style="margin-left:8px">Edge margin</label><input type="number" id="nestMargin" min="0" step="0.5"> <span class="unit">mm</span>

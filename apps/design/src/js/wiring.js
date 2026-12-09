@@ -360,13 +360,13 @@ function wire(){
   // ---- nesting dialog ----
   document.getElementById('nestCancel').addEventListener('click', closeNestDialog);
   document.getElementById('nestGo').addEventListener('click', runNestDialog);
-  document.getElementById('nestAllBtn').addEventListener('click', function(){
-    var v = document.getElementById('nestAll').value;
-    if (NEST) NEST.parts.forEach(function(pt){ pt.qtyInput.value = v; });
-  });
+  // Copies of each sets every part's as it's typed (it used to wait for an Apply to all button, and a number typed
+  // without pressing it nested one copy: Clint, 2026-12-09)
+  ['input', 'change'].forEach(function (ev){ document.getElementById('nestAll').addEventListener(ev, nestAllSet); });
+  document.getElementById('nestFill').addEventListener('change', nestFillShow);
   document.getElementById('nestPanel').addEventListener('keydown', function(e){
     if (e.key === 'Escape'){ e.preventDefault(); closeNestDialog(); }
-    else if (e.key === 'Enter' && e.target.id !== 'nestAll'){ e.preventDefault(); runNestDialog(); }
+    else if (e.key === 'Enter'){ e.preventDefault(); runNestDialog(); }
     e.stopPropagation();
   });
   // corner type (Round / Dog-bone / T-bone) for the Fillet tool

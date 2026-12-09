@@ -190,6 +190,7 @@
   .nRow:last-child{border-bottom:0}
   .nRow .nName{flex:1;color:var(--ink)} .nRow .nSize{color:var(--muted);font-family:var(--mono);font-size:11.5px}
   .nRow input{width:54px}
+  #nestPanel .srow label.nestFillLbl{color:var(--ink);display:flex;align-items:center;gap:6px}
   #textModal{position:fixed;inset:0;background:rgba(0,0,0,0.12);display:flex;align-items:flex-start;justify-content:flex-end;padding:72px 24px 0 0;z-index:200}
   #textModal[hidden]{display:none}
   #textPanel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px 20px;width:360px;box-shadow:0 10px 40px rgba(0,0,0,0.5)}
@@ -826,8 +827,11 @@
       <div id="nestList"></div>
       <div class="srow">
         <label for="nestAll">Copies of each</label><input type="number" id="nestAll" min="0" step="1" value="1">
-        <button id="nestAllBtn">Apply to all</button>
       </div>
+      <div class="srow">
+        <label for="nestFill" class="nestFillLbl"><input type="checkbox" id="nestFill"> As many as fit</label>
+      </div>
+      <p class="snote">Fills the material with copies, a copy of each part in turn, and says how many fit. Undo takes them away.</p>
       <div class="srow">
         <label for="nestGap">Spacing</label><input type="number" id="nestGap" min="0" step="0.5"> <span class="unit">mm</span>
         <label for="nestMargin" style="margin-left:8px">Edge margin</label><input type="number" id="nestMargin" min="0" step="0.5"> <span class="unit">mm</span>
@@ -1495,7 +1499,7 @@
 </script>
 <script>
 'use strict';
-var DESIGN_VERSION = '0.173.0'; // bump on every build — shown in the header
+var DESIGN_VERSION = '0.174.0'; // bump on every build — shown in the header
 /* ============================================================
    454 Design — geometry model
    Entities: {t:'line',x1,y1,x2,y2} {t:'circle',cx,cy,r}
@@ -18060,11 +18064,8 @@ function runNest(parts, qty, opts){
     pt.masks = uniq.map(function(a){ return nestMask(g, pt.R0, a, c); });
     pt.area = pt.masks[0].count;
   });
-  var jobs = [];
-  parts.forEach(function(pt, k){ for (var n = 0; n < Math.max(0, qty[k] | 0); n++) jobs.push({part:pt, copy:n}); });
-  jobs.sort(function(a, b){ return b.part.area - a.part.area; });
-  var placed = [], unplaced = [], used = 0;
-  jobs.forEach(function(job){
+  var placed = [], unplaced = [], used = 0, capped = false;
+  function tryPlace(job){
     var best = null;
     job.part.masks.forEach(function(mk){
       var sp = findSpot(mk, best ? best.top : null);
@@ -18072,12 +18073,52 @@ function runNest(parts, qty, opts){
       var top = sp.gy + mk.mh;
       if (!best || top < best.top || (top === best.top && sp.gx < best.gx)) best = {mk:mk, gx:sp.gx, gy:sp.gy, top:top};
     });
-    if (!best){ unplaced.push(job); return; }
+    if (!best) return false;
     stamp(best.mk, best.gx, best.gy, R);
     used += best.mk.count;
     placed.push({job:job, th:best.mk.th, dx:(ox + best.gx*c) - best.mk.x0, dy:(oy + best.gy*c) - best.mk.y0});
-  });
-  return {placed:placed, unplaced:unplaced, util: used / (GW * GH), cell:c};
+    return true;
+  }
+  if (opts.fill){
+    // As many as fit (Clint, 2026-12-09: "sometimes I just need to figure out how many I can fit in the material"):
+    // a copy of each part in turn, biggest first, until none of them fits any more. Nothing is parked.
+    var open = parts.slice().sort(function(a, b){ return b.area - a.area; }), max = opts.fillMax || NEST_FILL_MAX;
+    open.forEach(function(pt){ pt.fitN = 0; });
+    while (open.length && !capped){
+      open = open.filter(function(pt){
+        if (capped) return false;
+        if (!tryPlace({part:pt, copy:pt.fitN})) return false;     // this part is full
+        pt.fitN++;
+        if (placed.length >= max) capped = true;
+        return true;
+      });
+    }
+  } else {
+    var jobs = [];
+    parts.forEach(function(pt, k){ for (var n = 0; n < Math.max(0, qty[k] | 0); n++) jobs.push({part:pt, copy:n}); });
+    jobs.sort(function(a, b){ return b.part.area - a.part.area; });
+    jobs.forEach(function(job){ if (!tryPlace(job)) unplaced.push(job); });
+  }
+  return {placed:placed, unplaced:unplaced, util: used / (GW * GH), cell:c, capped:capped};
+}
+// As many as fit: placed and said how many. Nothing fitting changes nothing.
+function nestFillSay(parts, res){
+  var n = res.placed.length;
+  if (!n){
+    toast('warn', 'It doesn’t fit', (parts.length === 1 ? 'The part doesn’t' : 'None of the parts') + ' fit on the material with this spacing and edge margin. ' +
+          'Nothing was moved. Try less spacing or margin, another rotation, or bigger material.');
+    return;
+  }
+  applyNest(res);
+  draw();
+  var each = parts.map(function(pt){ return pt.fitN || 0; });
+  var none = parts.filter(function(pt){ return !pt.fitN; }).length;
+  var title = parts.length === 1 ? n + (n === 1 ? ' copy fits' : ' copies fit') : n + ' parts fit';
+  var detail = (parts.length === 1 ? '' : each.map(function(k, i){ return k + ' of Part ' + (i + 1); }).join(', ') + '. ') +
+    (none ? (none === 1 ? 'One part doesn’t fit at all and stays where it was. ' : none + ' parts don’t fit at all and stay where they were. ') : '') +
+    (res.capped ? 'Stopped at ' + n + ': there may be room for more. ' : '') +
+    'About ' + Math.round(res.util * 100) + '% of the usable material is covered. Undo puts everything back.';
+  toast('ok', title, detail);
 }
 // move the originals and add the copies
 function applyNest(res){
@@ -18111,6 +18152,7 @@ function applyNest(res){
 }
 
 var NEST = null;   // {parts} while the nesting dialog is open
+var NEST_FILL_MAX = 2000;   // As many as fit stops here: more is a slip (a tiny part, or the wrong units)
 function openNestDialog(){
   var idxs = SEL.length ? SEL.slice()
            : DOC.ents.map(function(_, i){ return i; }).filter(function(i){ return !DOC.ents[i].con && !DOC.ents[i].tp; });
@@ -18134,6 +18176,8 @@ function openNestDialog(){
     pt.qtyInput = q;
   });
   document.getElementById('nestAll').value = '1';
+  document.getElementById('nestFill').checked = !!UICFG.nestFill;
+  nestFillShow();
   document.getElementById('nestGap').value = UICFG.nestGap !== undefined ? UICFG.nestGap : 4;
   document.getElementById('nestMargin').value = UICFG.nestMargin !== undefined ? UICFG.nestMargin : 5;
   document.getElementById('nestRot').value = UICFG.nestRot || 'any';
@@ -18141,24 +18185,36 @@ function openNestDialog(){
   document.getElementById('nestModal').hidden = false;
   go.focus();
 }
+// As many as fit: the copies boxes don't apply, so they're greyed out
+function nestFillShow(){
+  var fill = document.getElementById('nestFill').checked;
+  document.getElementById('nestAll').disabled = fill;
+  if (NEST) NEST.parts.forEach(function(pt){ pt.qtyInput.disabled = fill; });
+}
+// Copies of each: every part's copies, as it's typed
+function nestAllSet(){
+  var v = document.getElementById('nestAll').value;
+  if (NEST) NEST.parts.forEach(function(pt){ pt.qtyInput.value = v; });
+}
 function closeNestDialog(){ document.getElementById('nestModal').hidden = true; NEST = null; }
 function runNestDialog(){
   if (!NEST) return;
   var gap = parseFloat(document.getElementById('nestGap').value), margin = parseFloat(document.getElementById('nestMargin').value);
-  var rot = document.getElementById('nestRot').value;
+  var rot = document.getElementById('nestRot').value, fill = document.getElementById('nestFill').checked;
   if (!(gap >= 0) || !(margin >= 0)){ toast('warn', 'Check spacing and margin', 'Both need to be zero or more.'); return; }
-  UICFG.nestGap = gap; UICFG.nestMargin = margin; UICFG.nestRot = rot; uiCfgSave();
+  UICFG.nestGap = gap; UICFG.nestMargin = margin; UICFG.nestRot = rot; UICFG.nestFill = fill; uiCfgSave();
   var parts = [], qty = [];
   NEST.parts.forEach(function(pt){
-    var q = Math.max(0, Math.floor(parseFloat(pt.qtyInput.value) || 0));
+    var q = fill ? 1 : Math.max(0, Math.floor(parseFloat(pt.qtyInput.value) || 0));
     if (q > 0){ parts.push(pt); qty.push(q); }                 // zero copies: the part stays where it is
   });
   if (!parts.length){ toast('info', 'Nothing to nest', 'Every part is set to 0 copies.'); return; }
   var go = document.getElementById('nestGo'); go.disabled = true; go.textContent = 'Nesting\u2026';
   setTimeout(function(){                                       // let the button repaint before the work starts
-    var res = runNest(parts, qty, {gap:gap, margin:margin, rot:rot});
+    var res = runNest(parts, qty, {gap:gap, margin:margin, rot:rot, fill:fill});
     closeNestDialog();
     if (res.err === 'margin'){ toast('warn', 'Margin is too big', 'The edge margin leaves no room on the material. Use a smaller margin.'); return; }
+    if (fill){ nestFillSay(parts, res); return; }
     applyNest(res);
     draw();
     var n = res.placed.length;
@@ -21499,6 +21555,7 @@ function uiCfgLoad(){
       if (c.nestGap >= 0) UICFG.nestGap = c.nestGap;
       if (c.nestMargin >= 0) UICFG.nestMargin = c.nestMargin;
       if (c.nestRot) UICFG.nestRot = c.nestRot;
+      if (typeof c.nestFill === 'boolean') UICFG.nestFill = c.nestFill;
       if (c.stockUnits === 'in' || c.stockUnits === 'mm') UICFG.stockUnits = c.stockUnits;
       if (typeof c.tpPanel === 'boolean') UICFG.tpPanel = c.tpPanel;
       if (typeof c.histBar === 'boolean') UICFG.histBar = c.histBar;
@@ -22193,13 +22250,13 @@ function wire(){
   // ---- nesting dialog ----
   document.getElementById('nestCancel').addEventListener('click', closeNestDialog);
   document.getElementById('nestGo').addEventListener('click', runNestDialog);
-  document.getElementById('nestAllBtn').addEventListener('click', function(){
-    var v = document.getElementById('nestAll').value;
-    if (NEST) NEST.parts.forEach(function(pt){ pt.qtyInput.value = v; });
-  });
+  // Copies of each sets every part's as it's typed (it used to wait for an Apply to all button, and a number typed
+  // without pressing it nested one copy: Clint, 2026-12-09)
+  ['input', 'change'].forEach(function (ev){ document.getElementById('nestAll').addEventListener(ev, nestAllSet); });
+  document.getElementById('nestFill').addEventListener('change', nestFillShow);
   document.getElementById('nestPanel').addEventListener('keydown', function(e){
     if (e.key === 'Escape'){ e.preventDefault(); closeNestDialog(); }
-    else if (e.key === 'Enter' && e.target.id !== 'nestAll'){ e.preventDefault(); runNestDialog(); }
+    else if (e.key === 'Enter'){ e.preventDefault(); runNestDialog(); }
     e.stopPropagation();
   });
   // corner type (Round / Dog-bone / T-bone) for the Fillet tool

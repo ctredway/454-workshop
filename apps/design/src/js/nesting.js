@@ -219,11 +219,8 @@ function runNest(parts, qty, opts){
     pt.masks = uniq.map(function(a){ return nestMask(g, pt.R0, a, c); });
     pt.area = pt.masks[0].count;
   });
-  var jobs = [];
-  parts.forEach(function(pt, k){ for (var n = 0; n < Math.max(0, qty[k] | 0); n++) jobs.push({part:pt, copy:n}); });
-  jobs.sort(function(a, b){ return b.part.area - a.part.area; });
-  var placed = [], unplaced = [], used = 0;
-  jobs.forEach(function(job){
+  var placed = [], unplaced = [], used = 0, capped = false;
+  function tryPlace(job){
     var best = null;
     job.part.masks.forEach(function(mk){
       var sp = findSpot(mk, best ? best.top : null);
@@ -231,12 +228,52 @@ function runNest(parts, qty, opts){
       var top = sp.gy + mk.mh;
       if (!best || top < best.top || (top === best.top && sp.gx < best.gx)) best = {mk:mk, gx:sp.gx, gy:sp.gy, top:top};
     });
-    if (!best){ unplaced.push(job); return; }
+    if (!best) return false;
     stamp(best.mk, best.gx, best.gy, R);
     used += best.mk.count;
     placed.push({job:job, th:best.mk.th, dx:(ox + best.gx*c) - best.mk.x0, dy:(oy + best.gy*c) - best.mk.y0});
-  });
-  return {placed:placed, unplaced:unplaced, util: used / (GW * GH), cell:c};
+    return true;
+  }
+  if (opts.fill){
+    // As many as fit (Clint, 2026-12-09: "sometimes I just need to figure out how many I can fit in the material"):
+    // a copy of each part in turn, biggest first, until none of them fits any more. Nothing is parked.
+    var open = parts.slice().sort(function(a, b){ return b.area - a.area; }), max = opts.fillMax || NEST_FILL_MAX;
+    open.forEach(function(pt){ pt.fitN = 0; });
+    while (open.length && !capped){
+      open = open.filter(function(pt){
+        if (capped) return false;
+        if (!tryPlace({part:pt, copy:pt.fitN})) return false;     // this part is full
+        pt.fitN++;
+        if (placed.length >= max) capped = true;
+        return true;
+      });
+    }
+  } else {
+    var jobs = [];
+    parts.forEach(function(pt, k){ for (var n = 0; n < Math.max(0, qty[k] | 0); n++) jobs.push({part:pt, copy:n}); });
+    jobs.sort(function(a, b){ return b.part.area - a.part.area; });
+    jobs.forEach(function(job){ if (!tryPlace(job)) unplaced.push(job); });
+  }
+  return {placed:placed, unplaced:unplaced, util: used / (GW * GH), cell:c, capped:capped};
+}
+// As many as fit: placed and said how many. Nothing fitting changes nothing.
+function nestFillSay(parts, res){
+  var n = res.placed.length;
+  if (!n){
+    toast('warn', 'It doesn’t fit', (parts.length === 1 ? 'The part doesn’t' : 'None of the parts') + ' fit on the material with this spacing and edge margin. ' +
+          'Nothing was moved. Try less spacing or margin, another rotation, or bigger material.');
+    return;
+  }
+  applyNest(res);
+  draw();
+  var each = parts.map(function(pt){ return pt.fitN || 0; });
+  var none = parts.filter(function(pt){ return !pt.fitN; }).length;
+  var title = parts.length === 1 ? n + (n === 1 ? ' copy fits' : ' copies fit') : n + ' parts fit';
+  var detail = (parts.length === 1 ? '' : each.map(function(k, i){ return k + ' of Part ' + (i + 1); }).join(', ') + '. ') +
+    (none ? (none === 1 ? 'One part doesn’t fit at all and stays where it was. ' : none + ' parts don’t fit at all and stay where they were. ') : '') +
+    (res.capped ? 'Stopped at ' + n + ': there may be room for more. ' : '') +
+    'About ' + Math.round(res.util * 100) + '% of the usable material is covered. Undo puts everything back.';
+  toast('ok', title, detail);
 }
 // move the originals and add the copies
 function applyNest(res){
@@ -270,6 +307,7 @@ function applyNest(res){
 }
 
 var NEST = null;   // {parts} while the nesting dialog is open
+var NEST_FILL_MAX = 2000;   // As many as fit stops here: more is a slip (a tiny part, or the wrong units)
 function openNestDialog(){
   var idxs = SEL.length ? SEL.slice()
            : DOC.ents.map(function(_, i){ return i; }).filter(function(i){ return !DOC.ents[i].con && !DOC.ents[i].tp; });
@@ -293,6 +331,8 @@ function openNestDialog(){
     pt.qtyInput = q;
   });
   document.getElementById('nestAll').value = '1';
+  document.getElementById('nestFill').checked = !!UICFG.nestFill;
+  nestFillShow();
   document.getElementById('nestGap').value = UICFG.nestGap !== undefined ? UICFG.nestGap : 4;
   document.getElementById('nestMargin').value = UICFG.nestMargin !== undefined ? UICFG.nestMargin : 5;
   document.getElementById('nestRot').value = UICFG.nestRot || 'any';
@@ -300,24 +340,36 @@ function openNestDialog(){
   document.getElementById('nestModal').hidden = false;
   go.focus();
 }
+// As many as fit: the copies boxes don't apply, so they're greyed out
+function nestFillShow(){
+  var fill = document.getElementById('nestFill').checked;
+  document.getElementById('nestAll').disabled = fill;
+  if (NEST) NEST.parts.forEach(function(pt){ pt.qtyInput.disabled = fill; });
+}
+// Copies of each: every part's copies, as it's typed
+function nestAllSet(){
+  var v = document.getElementById('nestAll').value;
+  if (NEST) NEST.parts.forEach(function(pt){ pt.qtyInput.value = v; });
+}
 function closeNestDialog(){ document.getElementById('nestModal').hidden = true; NEST = null; }
 function runNestDialog(){
   if (!NEST) return;
   var gap = parseFloat(document.getElementById('nestGap').value), margin = parseFloat(document.getElementById('nestMargin').value);
-  var rot = document.getElementById('nestRot').value;
+  var rot = document.getElementById('nestRot').value, fill = document.getElementById('nestFill').checked;
   if (!(gap >= 0) || !(margin >= 0)){ toast('warn', 'Check spacing and margin', 'Both need to be zero or more.'); return; }
-  UICFG.nestGap = gap; UICFG.nestMargin = margin; UICFG.nestRot = rot; uiCfgSave();
+  UICFG.nestGap = gap; UICFG.nestMargin = margin; UICFG.nestRot = rot; UICFG.nestFill = fill; uiCfgSave();
   var parts = [], qty = [];
   NEST.parts.forEach(function(pt){
-    var q = Math.max(0, Math.floor(parseFloat(pt.qtyInput.value) || 0));
+    var q = fill ? 1 : Math.max(0, Math.floor(parseFloat(pt.qtyInput.value) || 0));
     if (q > 0){ parts.push(pt); qty.push(q); }                 // zero copies: the part stays where it is
   });
   if (!parts.length){ toast('info', 'Nothing to nest', 'Every part is set to 0 copies.'); return; }
   var go = document.getElementById('nestGo'); go.disabled = true; go.textContent = 'Nesting\u2026';
   setTimeout(function(){                                       // let the button repaint before the work starts
-    var res = runNest(parts, qty, {gap:gap, margin:margin, rot:rot});
+    var res = runNest(parts, qty, {gap:gap, margin:margin, rot:rot, fill:fill});
     closeNestDialog();
     if (res.err === 'margin'){ toast('warn', 'Margin is too big', 'The edge margin leaves no room on the material. Use a smaller margin.'); return; }
+    if (fill){ nestFillSay(parts, res); return; }
     applyNest(res);
     draw();
     var n = res.placed.length;

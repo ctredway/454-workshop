@@ -1544,6 +1544,18 @@ The controller is the authority on the machine, so anything it reports is used r
 
 ## 454 Design
 
+### 0.174.0 — Nest: Copies of each works as typed, and As many as fit
+Found 2026-12-09: Clint nested a pad on 48 × 32 in material with 20 in Copies of each, and it only turned the pad 90°.
+- **Copies of each sets every part's copies as it's typed.** It waited for an Apply to all button; a number typed without
+  pressing it left each part at 1, so one pad was nested: moved in by the margin and laid flat, as the tightest fit for one.
+  The button is gone.
+- **As many as fit** (a box in the Nest panel, remembered): fills the material with copies, a copy of each part in turn,
+  biggest first, until none fits, and says how many fit (of each, for several parts). Nothing is parked beside the
+  material; a part that doesn't fit at all stays where it was, and if none fits nothing moves. It stops at 2000
+  (`NEST_FILL_MAX`) and says there may be room for more. One Undo takes it back. Clint's pad: 115 on 48 × 32 in.
+- Nest had no tests; it has now (nesting.test.mjs): copies as typed, the layout inside the margin with no two parts closer
+  than the spacing, one more than As many as fit said doesn't fit, several parts taking turns, nothing fitting, the cap.
+
 ### 0.173.0 — New from template
 The second half of Clint's request (2026-12-04); he chose templates as files he picks over a list kept inside Design.
 - **New from template** (Home tab, File section; File menu in the desktop app): any drawing saved from Design, opened as

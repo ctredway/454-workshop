@@ -747,13 +747,19 @@ making them the same size, and spacing. The tools that line shapes up use the **
 
 ### Nest parts
 
-Packs parts onto the material as tightly as it can, to save material, with as many copies as you ask for.
+Packs parts onto the material as tightly as it can, to save material, with as many copies as you ask for, or as many
+as fit.
 
 1. Select the parts to nest, or select nothing to nest everything.
-2. In the **Nest parts** panel, set the **Copies of each**, the **Spacing** between parts, the **Edge margin** from the material’s edges, and the **Rotation**: any angle for the tightest fit, 90° steps, or none, to keep parts as drawn.
-3. Press **Nest parts**. The parts are laid out on the material.
+2. In the **Nest parts** panel, set how many copies: **Copies of each** sets every part at once, or set each part's own in
+   the list. Or tick **As many as fit** to fill the material and find out how many fit.
+3. Set the **Spacing** between parts (at least your bit's diameter), the **Edge margin** from the material’s edges, and
+   the **Rotation**: any angle for the tightest fit, 90° steps, or none, to keep parts as drawn (and the grain running
+   the way you drew it).
+4. Press **Nest parts**. The parts are laid out on the material. With **As many as fit**, a message says how many fit,
+   and with several parts, how many of each: they take turns, biggest first. One **Undo** puts everything back.
 
-<Shot src={nestPanel} alt="The Nest parts panel: one 60 by 40 mm part with 1 copy, spacing 4 mm, edge margin 5 mm, and rotation set to any angle." />
+<Shot src={nestPanel} alt="The Nest parts panel: one 60 by 40 mm part with 1 copy, Copies of each, As many as fit unticked, spacing 4 mm, edge margin 5 mm, and rotation set to any angle." />
 
 ### Center in material
 

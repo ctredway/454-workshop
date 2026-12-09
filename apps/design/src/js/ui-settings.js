@@ -29,6 +29,7 @@ function uiCfgLoad(){
       if (c.nestGap >= 0) UICFG.nestGap = c.nestGap;
       if (c.nestMargin >= 0) UICFG.nestMargin = c.nestMargin;
       if (c.nestRot) UICFG.nestRot = c.nestRot;
+      if (typeof c.nestFill === 'boolean') UICFG.nestFill = c.nestFill;
       if (c.stockUnits === 'in' || c.stockUnits === 'mm') UICFG.stockUnits = c.stockUnits;
       if (typeof c.tpPanel === 'boolean') UICFG.tpPanel = c.tpPanel;
       if (typeof c.histBar === 'boolean') UICFG.histBar = c.histBar;
