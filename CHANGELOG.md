@@ -33,6 +33,10 @@ quiet guards that don't change that process; any unavoidable difference is flagg
 
 ## 454 Workshop (the desktop app, in testing)
 
+### 0.7.0-beta.9 — Nest: copies as typed, and As many as fit
+- Includes Design 0.174.0: Copies of each in the Nest panel takes effect as it's typed (it needed Apply to all pressed,
+  and without it each part was nested once), and As many as fit fills the material and says how many fit.
+
 ### 0.7.0-beta.8 — saved materials and New from template
 - Includes Design 0.172.0 and 0.173.0: saved materials in Job setup (a board's size, thickness, XY zero and Z zero, picked
   for any drawing), and New from template (a saved drawing opened as the start of a new, untitled one).
