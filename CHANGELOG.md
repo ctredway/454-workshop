@@ -1552,6 +1552,20 @@ The controller is the authority on the machine, so anything it reports is used r
 
 ## 454 Design
 
+### 0.175.1 — leads and ramps leave the tabs whole **(machine)**
+Found 2026-12-19, checking for Clint that a finishing pass leaves the tabs. On its own it does; with a lead it didn't.
+- **A lead in or out stays above any tab it comes to.** The lead went to the pass's full depth whatever was there, so a
+  finishing pass (or a through cut in a single pass, plunging in) that started at a tab cut it right off. With a lead a
+  cut starts in the middle of the longest side, which on a square is where Spread puts a tab. A lead out could cut into
+  a tab near the end of the cut the same way. Now the whole lead runs at the tab's top, and the bit goes down to depth
+  on the line; a lead out goes up before it leaves.
+- **A ramp that ends just inside a flat tab lifts at the tab's edge.** Its last stretch sloped up into the tab instead,
+  taking up to about 2 mm off its end. Ramps are on by default, so this could happen with no lead or finishing pass.
+- Cuts without tabs are the same: 10,368 compared, old and new, every position identical. In 432, round a circle with
+  **Ramp, slowly**, the ramp's last move now keeps the plunge rate; a rounding hair had let it go at the full feed.
+- Tests (tab-leads.test.mjs): a tab at places all round a straight side and a circle, inside and out, flat and 3D, with
+  each lead, ramped and plunged, with and without finishing: the tab's wood is whole, and the cut is through beside it.
+
 ### 0.175.0 — a Nest step can be changed on the History bar
 Asked 2026-12-09: Clint couldn't change a Nest step on the History bar; its Change… was greyed out.
 - **The Nest step keeps its settings** (a recipe, as Array's does): the shapes it nested, each part's copies, the

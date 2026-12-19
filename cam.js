@@ -243,6 +243,25 @@
           for (var t = 0; t < o.tabs.count; t++) tabAt.push(L * (t + 0.5) / o.tabs.count);
         }
       }
+      // LEADS AND TABS: a lead runs beside the path, through the same wood a tab near the start or the end is made
+      // of. The height a whole lead has to stay at: the pass's, or the top of the highest tab it comes to. (Leads
+      // used to go to the full depth whatever was there: a finishing pass starting at a tab cut it right off.)
+      function leadZ(pts, z){
+        if (!o.tabs || !tabAt.length) return z;
+        var half = o.tabs.length / 2, top = o.z0 - Math.max(0, o.depth - o.tabs.thickness), floor = o.z0 - o.depth, best = z;
+        for (var i = 1; i < pts.length; i++){
+          var a = pts[i - 1], b = pts[i], n = Math.max(1, Math.ceil(G.dist(a[0], a[1], b[0], b[1]) / 0.1));
+          for (var k = 0; k <= n; k++){
+            var at = distanceAlong(loop, a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n);
+            for (var ti = 0; ti < tabAt.length; ti++){
+              var c = tabAt[ti], dd = Math.min(Math.abs(at - c), Math.abs(at - c - L), Math.abs(at - c + L));
+              if (dd >= half + r - 1e-9) continue;
+              best = Math.max(best, o.tabs.shape === '3d' && dd > r ? floor + (top - floor) * (1 - (dd - r) / half) : top);
+            }
+          }
+        }
+        return best;
+      }
       var start = pointAt(loop, 0);
       var t0x = 0, t0y = 0;
       if (leadOn){ var nx0 = pointAt(loop, Math.min(0.05, L / 4)); t0x = nx0[0] - start[0]; t0y = nx0[1] - start[1]; var tl0 = Math.hypot(t0x, t0y) || 1; t0x /= tl0; t0y /= tl0; }
@@ -302,9 +321,12 @@
 
         // down at the start: never into a tab that's there (to its top, and across it from there)
         var zIn = Math.max(z, cutTabs ? (tri ? tabTopAt(0) : (inTabAt(0) ? tabZ : -Infinity)) : -Infinity);
-        if (rampLen === 0) moves.push({g: 1, z: zIn, f: o.plunge});
-        if (p === 1 && leadIn && rampLen === 0)
-          for (var li0 = 1; li0 < leadIn.length; li0++) moves.push({g: 1, x: leadIn[li0][0], y: leadIn[li0][1], z: z, f: o.feed});
+        var leadNow = p === 1 && leadIn && rampLen === 0, zLead = leadNow ? leadZ(leadIn, zIn) : zIn;
+        if (rampLen === 0) moves.push({g: 1, z: zLead, f: o.plunge});
+        if (leadNow){
+          for (var li0 = 1; li0 < leadIn.length; li0++) moves.push({g: 1, x: leadIn[li0][0], y: leadIn[li0][1], z: zLead, f: o.feed});
+          if (zLead > zIn + 1e-9) moves.push({g: 1, x: start[0], y: start[1], z: zIn, f: o.plunge});   // over the tab: now down
+        }
         // Tabs: step straight up at a tab's leading edge, cross it at tab height, and straight down
         // at its trailing edge. (The height used to be attached to the END of the move crossing into
         // a tab, so the cutter climbed gradually across it: a wedge, full thickness at one end and
@@ -312,7 +334,7 @@
         var zNow = rampLen > 0 ? prevZ : zIn;
         function toStation(si2, zWant, feed){
           var pt2 = pointAt(loop, stations[si2]);
-          if (Math.abs(zWant - zNow) > 1e-9 && !(rampLen > 0 && stations[si2] <= rampLen + 1e-9)){
+          if (Math.abs(zWant - zNow) > 1e-9){
             var pv2 = pointAt(loop, stations[si2 - 1]);            // change height at the edge itself
             moves.push({g: 1, x: pv2[0], y: pv2[1], z: zWant, f: zWant < zNow ? o.plunge : o.feed});
           }
@@ -321,10 +343,11 @@
         }
         for (var si = 1; si < stations.length; si++){
           var d0 = stations[si];
-          if (rampLen > 0 && d0 < rampLen - 1e-9){
+          if (rampLen > 0 && d0 <= rampLen + 1e-9){
             // down the ramp, but never below a tab's top inside the tab: straight up at its near edge,
-            // across at tab height, and down again after it (the ramp used to ignore tabs and nick them)
-            var rampZ = function (dd) { return prevZ + (z - prevZ) * (dd / rampLen); };
+            // across at tab height, and down again after it (the ramp used to ignore tabs and nick them; its last
+            // stretch still did, sloping up into a tab that began there)
+            var rampZ = function (dd) { return dd >= rampLen - 1e-9 ? z : prevZ + (z - prevZ) * (dd / rampLen); };
             var inT = cutTabs && inTabAt((stations[si] + stations[si - 1]) / 2);
             var zStart = tri ? Math.max(rampZ(stations[si - 1]), tabTopAt(stations[si - 1])) : inT ? Math.max(rampZ(stations[si - 1]), tabZ) : rampZ(stations[si - 1]);
             var zr = tri ? Math.max(rampZ(d0), tabTopAt(d0)) : inT ? Math.max(rampZ(d0), tabZ) : rampZ(d0), pr0 = pointAt(loop, d0);
@@ -337,10 +360,10 @@
           }
           if (tri){                                     // along a 3D tab's slope: straight to the height at the next station
             var ptT = pointAt(loop, d0), zT = Math.max(z, tabTopAt(d0));
-            moves.push({g: 1, x: ptT[0], y: ptT[1], z: zT, f: (rampLen > 0 && d0 <= rampLen) ? o.plunge : o.feed}); zNow = zT;
+            moves.push({g: 1, x: ptT[0], y: ptT[1], z: zT, f: o.feed}); zNow = zT;
             continue;
           }
-          toStation(si, inTabAt((stations[si] + stations[si - 1]) / 2) ? tabZ : z, (rampLen > 0 && d0 <= rampLen) ? o.plunge : o.feed);
+          toStation(si, inTabAt((stations[si] + stations[si - 1]) / 2) ? tabZ : z, o.feed);
         }
         // Between passes the cutter keeps going: the lap ends back at the start at this pass's depth, and the
         // next pass ramps down from there as it carries on round, through the stretch this pass ramped (so
@@ -364,7 +387,9 @@
           var nxE = pointAt(loop, (dEnd + 0.05) % L), txE = nxE[0] - endP[0], tyE = nxE[1] - endP[1], tlE = Math.hypot(txE, tyE) || 1;
           var lo = fitLead(endP, txE / tlE, tyE / tlE, false);
           var zEnd = lastM.z !== undefined ? lastM.z : o.z0 - o.depth;
-          if (lo) for (var lk = 1; lk < lo.length; lk++) moves.push({g: 1, x: lo[lk][0], y: lo[lk][1], z: zEnd, f: o.feed});
+          var zOut = lo ? leadZ(lo, zEnd) : zEnd;
+          if (zOut > zEnd + 1e-9) moves.push({g: 1, x: endP[0], y: endP[1], z: zOut, f: o.feed});   // up first, over a tab
+          if (lo) for (var lk = 1; lk < lo.length; lk++) moves.push({g: 1, x: lo[lk][0], y: lo[lk][1], z: zOut, f: o.feed});
           else leadsDropped++;
         }
       }
