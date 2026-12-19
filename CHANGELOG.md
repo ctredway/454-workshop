@@ -33,6 +33,11 @@ quiet guards that don't change that process; any unavoidable difference is flagg
 
 ## 454 Workshop (the desktop app, in testing)
 
+### 0.7.0-beta.11 — leads and ramps leave the tabs whole
+- Includes Design 0.175.1 **(machine)**: a lead in or out stays above any tab it comes to (a finishing pass with a lead
+  that started at a tab cut it right off), and a ramp ending just inside a flat tab lifts at its edge.
+- Library updates: semver 7.8.6 in the app's lock file (Dependabot alerts 107 and 108).
+
 ### 0.7.0-beta.10 — a Nest step can be changed on the History bar
 - Includes Design 0.175.0: a Nest step keeps its settings, and Change… on the History bar lays the parts out again with
   new copies, spacing, edge margin, rotation or As many as fit.

@@ -12,6 +12,15 @@ air-cut your next job before cutting material.
 The full record, in more detail than most people want, is the
 [change log on GitHub](https://github.com/ctredway/454-workshop/blob/main/CHANGELOG.md).
 
+## 0.7.0-beta.11
+
+Not released yet
+
+- **Tabs are no longer cut by a lead or a ramp (cutting).** With a finishing pass and a lead in and out, a tab where the
+  cut starts could be cut right off, letting the part come loose. Leads now stay above the tabs. A ramp that ended just
+  inside a flat tab could also trim up to about 2 mm off its end; now the bit lifts first. If you have saved G-code for
+  a job with tabs, open the drawing, recalculate its toolpaths and save the G-code again.
+
 ## 0.7.0-beta.10
 
 9 December 2026
