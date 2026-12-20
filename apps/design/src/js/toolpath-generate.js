@@ -46,12 +46,19 @@ function tpEnsureTabs(tp){
   tp.tabPts = {};
   tpAddEvenTabs(tp, tp.tabCount || 4);                  // (a group's or text's every outline: it was only the last one's)
 }
-// The "add evenly" helper: adds to what is there, one batch per shape.
+// The "add evenly" helper: adds to what is there, one batch per shape: in the middles of straight edges where the shape
+// has them (Cam.edgeTabPoints), each with room for the tab and the cutter beside it and 3 mm to spare; else evenly round.
+function tpTabClear(tp){ return (tp.tabLen || 4) / 2 + (tp.dia > 0 ? tp.dia : 6.35) / 2 + 3; }
 function tpAddEvenTabs(tp, n){
   tp.tabPts = tp.tabPts || {};
   tpTabsSettle(tp);                                      // or one put where another was before its shape moved would be taken for it
+  var clear = tpTabClear(tp);
   tpOutlinesById(tp.ents).forEach(function (o) {
-    tp.tabPts[o.id] = (tp.tabPts[o.id] || []).concat(Cam.evenTabPoints(o.loop, n));
+    var have = (tp.tabPts[o.id] || []).filter(function (p) {   // a group's or text's: only this outline's own
+      var q = Cam.pointAt(o.loop, Cam.distanceAlong(o.loop, p[0], p[1]));
+      return Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.5;
+    });
+    tp.tabPts[o.id] = (tp.tabPts[o.id] || []).concat(Cam.edgeTabPoints(o.loop, n, clear, have));
   });
 }
 function tpTabTotal(tp){

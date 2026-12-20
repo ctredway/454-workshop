@@ -1272,8 +1272,8 @@
       </div>
       <div class="mirSlot" data-help="tabTools" id="cutTabTools" hidden style="cursor:default">
         <span class="mirLbl">Add evenly</span>
-        <input id="cutTabs" type="number" min="1" max="20" step="1" value="4" style="width:40px" title="How many to add, spread evenly round each shape">
-        <button id="cutTabSpread" style="font-size:11.5px;padding:2px 7px" title="Add this many, spaced evenly, to every shape">Add</button>
+        <input id="cutTabs" type="number" min="1" max="20" step="1" value="4" style="width:40px" title="How many to add to each shape: in the middles of its straight edges, or evenly round a curve">
+        <button id="cutTabSpread" style="font-size:11.5px;padding:2px 7px" title="Add this many to every shape, in the middles of its straight edges">Add</button>
         <button id="cutTabClear" style="font-size:11.5px;padding:2px 7px;margin-left:auto" title="Remove every tab">Clear</button>
       </div>
       <div class="mirSlot" data-help="tabSize" id="cutTabSize" style="cursor:default">
@@ -1503,7 +1503,7 @@
 </script>
 <script>
 'use strict';
-var DESIGN_VERSION = '0.176.0'; // bump on every build — shown in the header
+var DESIGN_VERSION = '0.177.0'; // bump on every build — shown in the header
 /* ============================================================
    454 Design — geometry model
    Entities: {t:'line',x1,y1,x2,y2} {t:'circle',cx,cy,r}
@@ -6209,12 +6209,19 @@ function tpEnsureTabs(tp){
   tp.tabPts = {};
   tpAddEvenTabs(tp, tp.tabCount || 4);                  // (a group's or text's every outline: it was only the last one's)
 }
-// The "add evenly" helper: adds to what is there, one batch per shape.
+// The "add evenly" helper: adds to what is there, one batch per shape: in the middles of straight edges where the shape
+// has them (Cam.edgeTabPoints), each with room for the tab and the cutter beside it and 3 mm to spare; else evenly round.
+function tpTabClear(tp){ return (tp.tabLen || 4) / 2 + (tp.dia > 0 ? tp.dia : 6.35) / 2 + 3; }
 function tpAddEvenTabs(tp, n){
   tp.tabPts = tp.tabPts || {};
   tpTabsSettle(tp);                                      // or one put where another was before its shape moved would be taken for it
+  var clear = tpTabClear(tp);
   tpOutlinesById(tp.ents).forEach(function (o) {
-    tp.tabPts[o.id] = (tp.tabPts[o.id] || []).concat(Cam.evenTabPoints(o.loop, n));
+    var have = (tp.tabPts[o.id] || []).filter(function (p) {   // a group's or text's: only this outline's own
+      var q = Cam.pointAt(o.loop, Cam.distanceAlong(o.loop, p[0], p[1]));
+      return Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.5;
+    });
+    tp.tabPts[o.id] = (tp.tabPts[o.id] || []).concat(Cam.edgeTabPoints(o.loop, n, clear, have));
   });
 }
 function tpTabTotal(tp){

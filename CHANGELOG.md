@@ -1572,6 +1572,23 @@ The controller is the authority on the machine, so anything it reports is used r
 
 ## 454 Design
 
+### 0.177.0 — tabs in the middles of straight edges, and a cut with leads starts between them **(machine)**
+Asked 2026-12-20: Clint, "putting tabs near the mid point of straight vectors would be preferable". Spread evenly by
+distance round the outline from its first corner, tabs landed wherever that came to: a 200 × 100 rectangle's 4 were 25 mm
+from corners on the short sides, its 3 put two exactly on corners, a square's 2 sat on two corners, and an L's 4 put one
+3 mm from a corner.
+- **Tabs go in the middles of straight edges** (`Cam.edgeTabPoints`, used by Add, Make toolpaths, templates, Carbide
+  Create imports and older toolpaths that only kept a count). An edge counts if it has room for the tab, the bit's width
+  and 3 mm either side. They're shared out longest edge first: a rectangle's 4 go one to each side, its 2 to the middles
+  of the long sides; two edges as good go to the one furthest from the tabs already there. Several on one edge are spread
+  along it. A circle, a shape mostly curved, or more tabs than the straight edges can take: evenly round, as before.
+  Add again adds between the tabs that are there. Tabs already placed don't move.
+- **With leads, the cut starts between two tabs**: it started in the middle of the longest edge, where a tab now usually
+  is. It starts in the middle of that edge's widest stretch clear of tabs instead. (Since 0.175.1 a lead stays above a
+  tab, so starting on one was safe, only not the best place to start.) A toolpath with leads and a tab on its longest edge
+  starts in a new place when it's recalculated. A start set with **Set start** is kept.
+- Tests: tab-middles.test.mjs, each part of it checked by breaking it.
+
 ### 0.176.0 — an AI can look a job over, reading only (the desktop app)
 Asked 2026-12-19: Clint wondered about hooks for AI agents, chose the read-only plan, and to start with Claude.
 - **File → AI access → Let an AI read my drawing**, off until it's turned on, after a question that says what it can read

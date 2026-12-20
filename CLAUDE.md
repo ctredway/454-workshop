@@ -184,7 +184,8 @@ without a published release looks to them like a newest release with nothing in 
 - **A tab's thickness and length are the material it leaves**: thickness from the bottom of the material, length
   along the middle of the cut (the cutter stays up over the length plus its diameter). New toolpaths start with
   the last tabs used (`cutTabsStart`; 1.5 mm thick before any). Tabs are **Flat**
-  or **3D (tapered)**. Profiles sit at the cutter's radius, padded by up to 0.011 mm on purpose (never closer).
+  or **3D (tapered)**. Added tabs go in the middles of straight edges, longest first (`Cam.edgeTabPoints`; evenly round a
+  curve), and a cut with leads starts between two tabs (Clint, 2026-12-20). Profiles sit at the cutter's radius, padded by up to 0.011 mm on purpose (never closer).
 - **The gadgets follow their designs exactly** (`apps/gadgets`): the parts bin is Clint's SolidCraft TrayConfigurator
   (2026-10-17), feature for feature, checked against the volumes SolidCraft measured. A change to its shapes is a
   change to that design: ask Clint. Its tests also check that inserts drop in and trays stack and interlock.

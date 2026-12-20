@@ -101,6 +101,89 @@
     for (var t = 0; t < count; t++){ var p = pointAt(loop, L * (t + 0.5) / count); out.push([p[0], p[1]]); }
     return out;
   }
+  // The straight edges of a loop: runs of it that stay within 0.02 mm of a straight line (a line drawn in several
+  // pieces is one edge; a curve, in short chords, is none). [{s, len, a, b}]: s is how far round the loop it starts.
+  function straightEdges(loop){
+    var n = loop.length, cum = [0], i;
+    for (i = 0; i < n; i++){ var p = loop[i], q = loop[(i + 1) % n]; cum.push(cum[i] + G.dist(p[0], p[1], q[0], q[1])); }
+    var L = cum[n];
+    if (!(L > 0) || n < 3) return [];
+    function straight(i0, j){                                  // loop[i0] .. loop[j] (j counted on past n) on one line
+      var a = loop[i0 % n], b = loop[j % n], l = G.dist(a[0], a[1], b[0], b[1]);
+      if (l < 1e-9) return false;
+      for (var k = i0 + 1; k < j; k++){
+        var c = loop[k % n];
+        if (Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / l > 0.02) return false;
+        if ((c[0] - a[0]) * (b[0] - a[0]) + (c[1] - a[1]) * (b[1] - a[1]) < 0) return false;   // doubling back
+      }
+      return true;
+    }
+    var runs = [], st = 0;
+    while (st < n){
+      var j = st + 1;
+      while (j + 1 <= n && straight(st, j + 1)) j++;
+      runs.push([st, j]);
+      st = j;
+    }
+    // loop[0] may be part way along an edge (or where a straight runs smoothly into a curve): the last run and the
+    // first are then one edge
+    if (runs.length > 1 && straight(runs[runs.length - 1][0], runs[0][1] + n)){
+      var last = runs.pop(); runs[0] = [last[0], runs[0][1] + n];
+    }
+    return runs.map(function (rn) {
+      var A = loop[rn[0] % n], B = loop[rn[1] % n];
+      return {s: cum[rn[0] % n], len: G.dist(A[0], A[1], B[0], B[1]), a: A, b: B};
+    });
+  }
+  // Tab positions in the middles of straight edges (Clint, 2026-12-20: "putting tabs near the mid point of straight
+  // vectors"): a tab on a corner holds least and is the hardest to clean up. An edge counts if each tab on it has
+  // `clear` mm of straight either side of it (half the tab, the cutter's radius, and some to spare). Shared out
+  // longest first: an edge that has k tabs is worth len / (k + 1) to the next one, so a rectangle's 4 go one to each
+  // side and its 2 to the long sides; among edges worth the same, the one furthest round the loop from the tabs
+  // already there. Tabs already placed (`have`) count on their edges and aren't moved. Several on one edge are
+  // spread evenly along it. Where the edges that count are under half the outline (a circle, a curvy shape) or
+  // can't take them all: spread evenly round, as before (evenTabPoints).
+  function edgeTabPoints(loop, count, clear, have){
+    have = have || [];
+    if (!(count > 0)) return [];
+    var L = loopLength(loop), edges = straightEdges(loop).filter(function (e) { return e.len >= 2 * clear; });
+    var share = edges.reduce(function (t, e) { return t + e.len; }, 0);
+    if (!edges.length || share < L / 2) return evenTabPoints(loop, count);
+    var room = edges.map(function (e) { return Math.floor(e.len / (2 * clear) + 1e-9); });   // most tabs it can hold
+    var on = edges.map(function () { return []; }), taken = [];       // on[k]: where along edge k its tabs are (mm)
+    have.forEach(function (p) {
+      var d = distanceAlong(loop, p[0], p[1]); taken.push(d);
+      edges.forEach(function (e, k) { var u = ((d - e.s) % L + L) % L; if (u <= e.len) on[k].push(u); });
+    });
+    var add = edges.map(function () { return 0; });
+    function round(a, b){ var x = Math.abs(a - b) % L; return Math.min(x, L - x); }
+    for (var t = 0; t < count; t++){
+      var best = -1, bestV = -1, bestFar = -1;
+      for (var k = 0; k < edges.length; k++){
+        var has = on[k].length + add[k];
+        if (has + 1 > room[k]) continue;
+        var v = edges[k].len / (has + 1), mid = edges[k].s + edges[k].len / 2;
+        var far = taken.length ? Math.min.apply(null, taken.map(function (d) { return round(d, mid); })) : 0;
+        if (v > bestV + 1e-6 || (Math.abs(v - bestV) <= 1e-6 && far > bestFar + 1e-6)){ best = k; bestV = v; bestFar = far; }
+      }
+      if (best < 0) return evenTabPoints(loop, count);              // more than the straight edges can take
+      add[best]++; taken.push(edges[best].s + edges[best].len / 2);
+    }
+    var out = [];
+    edges.forEach(function (e, k) {
+      if (!add[k]) return;
+      var m = on[k].length + add[k], slots = [];
+      for (var i = 0; i < m; i++) slots.push(e.len * (i + 0.5) / m);
+      on[k].forEach(function (u) {                                  // the slots nearest the tabs already there are theirs
+        var bi = 0; slots.forEach(function (s, i) { if (Math.abs(s - u) < Math.abs(slots[bi] - u)) bi = i; });
+        slots.splice(bi, 1);
+      });
+      slots.slice(0, add[k]).forEach(function (u) {
+        var f = u / e.len; out.push([e.a[0] + (e.b[0] - e.a[0]) * f, e.a[1] + (e.b[1] - e.a[1]) * f]);
+      });
+    });
+    return out;
+  }
 
   // Which way round to travel. With a clockwise-turning cutter, climb milling puts the cutter's
   // motion and its rotation the same way at the material: that means clockwise round an outside
@@ -231,6 +314,26 @@
         var bi = 0, bl = -1;
         for (var i0 = 0; i0 < loop.length; i0++){ var a0 = loop[i0], b0 = loop[(i0 + 1) % loop.length], l0 = G.dist(a0[0], a0[1], b0[0], b0[1]); if (l0 > bl){ bl = l0; bi = i0; } }
         var A0 = loop[bi], B0 = loop[(bi + 1) % loop.length], mid = [(A0[0] + B0[0]) / 2, (A0[1] + B0[1]) / 2];
+        // tabs go in the middles of straight edges (edgeTabPoints), so a tab is often just there: start in the middle
+        // of the widest stretch of that edge clear of tabs instead, between two of them (Clint, 2026-12-20)
+        if (o.tabs && o.tabs.length > 0 && o.tabs.at && o.tabs.at.length){
+          var eS = 0; for (var i1 = 0; i1 < bi; i1++) eS += G.dist(loop[i1][0], loop[i1][1], loop[i1 + 1][0], loop[i1 + 1][1]);
+          var LL = loopLength(loop), keep = o.tabs.length / 2 + r, cuts = [[0, bl]];
+          o.tabs.at.forEach(function (pt) {
+            var u = ((distanceAlong(loop, pt[0], pt[1]) - eS) % LL + LL) % LL;
+            if (u > LL / 2) u -= LL;                                  // just before the edge: a negative distance along it
+            cuts = cuts.reduce(function (acc, g) {
+              if (u + keep <= g[0] || u - keep >= g[1]) acc.push(g);
+              else { if (u - keep > g[0]) acc.push([g[0], u - keep]); if (u + keep < g[1]) acc.push([u + keep, g[1]]); }
+              return acc;
+            }, []);
+          });
+          var wide = null; cuts.forEach(function (g) { if (!wide || g[1] - g[0] > wide[1] - wide[0] + 1e-6) wide = g; });
+          if (wide && wide[1] - wide[0] > 1e-6){
+            var f0 = (wide[0] + wide[1]) / 2 / bl;
+            mid = [A0[0] + (B0[0] - A0[0]) * f0, A0[1] + (B0[1] - A0[1]) * f0];
+          }
+        }
         loop = [mid].concat(loop.slice(bi + 1), loop.slice(0, bi + 1));
       }
       var L = loopLength(loop);
@@ -1198,5 +1301,5 @@
   }
 
   return {profile: profile, pocket: pocket, vcarve: vcarve, vbitShape: vbitShape, drill: drill, orderNearest: orderNearest, routeOrder: routeOrder, toGcode: toGcode, toGcodeJob: toGcodeJob, loopLength: loopLength, orient: orient,
-          distanceAlong: distanceAlong, evenTabPoints: evenTabPoints, pointAt: pointAt, passCount: passCount, passDepths: passDepths};
+          distanceAlong: distanceAlong, evenTabPoints: evenTabPoints, edgeTabPoints: edgeTabPoints, straightEdges: straightEdges, pointAt: pointAt, passCount: passCount, passDepths: passDepths};
 });
