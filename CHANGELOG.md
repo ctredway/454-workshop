@@ -33,6 +33,11 @@ quiet guards that don't change that process; any unavoidable difference is flagg
 
 ## 454 Workshop (the desktop app, in testing)
 
+### 0.7.0-beta.12 — Claude can look a job over, reading only
+- Includes Design 0.176.0: File → AI access lets Claude read the open drawing, its toolpaths and Design's warnings. Off
+  until it's turned on, and it can't change anything or reach 454 Control.
+- Includes Design 0.175.2 and Control 0.42.1: fixes from GitHub's code-scanning alerts.
+
 ### 0.7.0-beta.11 — leads and ramps leave the tabs whole
 - Includes Design 0.175.1 **(machine)**: a lead in or out stays above any tab it comes to (a finishing pass with a lead
   that started at a tab cut it right off), and a ramp ending just inside a flat tab lifts at its edge.
