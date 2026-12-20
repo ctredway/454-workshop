@@ -229,7 +229,8 @@ var JobBuilder = (function () {
       }
       // the file's own line: put back what it expects, if anything changed it, before the first line that could depend
       // on it (anything but the spindle and tool words, so a file's own M3 still follows its tool change directly)
-      var depends = !/^\s*((N\d+|M0*\d+|S\s*[\d.]+|T\s*\d+)\s*)*$/i.test(it.text || '');
+      // (M\d+, not M0*\d+: with two ways to read each M09, a line repeating it took seconds, doubling each time)
+      var depends = !/^\s*((N\d+|M\d+|S\s*[\d.]+|T\s*\d+)\s*)*$/i.test(it.text || '');
       if ((mmNow || afterChange) && depends && laterMove[i] !== undefined && (moves.test(it.text) || laterMove[i])){
         var back = [];
         if (u === 'in') back.push('G20');

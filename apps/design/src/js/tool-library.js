@@ -8,6 +8,8 @@
    ============================================================ */
 var TOOLLIB = null;                     // the library, once loaded
 var SQLJS_BASE = 'https://cdn.jsdelivr.net/npm/sql.js@1.14.2/dist/';
+// What that version's sql-wasm.js is: the browser won't run anything else in its place (change both together)
+var SQLJS_SRI = 'sha384-7Zym2PlgXfg8ap8cqJUwlZrLl+VEwt0NVbzYfhH28IWLnSpAgQOnSCY2+EXo5MtM';
 var TOOL_TYPES = {0:'Ball Nose', 1:'End Mill', 2:'Radiused End Mill', 3:'V-Bit', 4:'Engraving',
                   5:'Tapered Ball Nose', 6:'Drill', 8:'Form Tool', 9:'Diamond Drag'};
 var RATE_UNITS = {1:'mm/min', 4:'in/min'};     // the two codes in real libraries; others are shown as codes
@@ -46,6 +48,7 @@ function libLoadSql(){
   return new Promise(function(res, rej){
     if (window.initSqlJs) return res(window.initSqlJs);
     var sc = document.createElement('script');
+    if (/^https:/.test(SQLJS_BASE)){ sc.integrity = SQLJS_SRI; sc.crossOrigin = 'anonymous'; }   // (the desktop app has its own copy)
     sc.src = SQLJS_BASE + 'sql-wasm.js';
     sc.onload = function(){ window.initSqlJs ? res(window.initSqlJs) : rej(new Error('sql.js did not load')); };
     sc.onerror = function(){ rej(new Error('could not download the database reader')); };

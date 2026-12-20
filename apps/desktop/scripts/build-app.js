@@ -56,7 +56,7 @@ function copy(from, to) { fs.mkdirSync(path.dirname(path.join(out, to)), { recur
 // ---- 454 Control
 let control = fs.readFileSync(SRC.control, 'utf8');
 control = swap(control, /<head>/i, '<head>\n' + csp() + '\n<script src="desktop-serial.js"></script>', 'Control\'s <head>');
-control = swap(control, /<script src="https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/three\.js\/r128\/three\.min\.js"><\/script>/,
+control = swap(control, /<script src="https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/three\.js\/r128\/three\.min\.js"[^>]*><\/script>/,
   '<script src="vendor/three.min.js"></script>', 'Control\'s three.js r128');
 fs.writeFileSync(path.join(out, 'index.html'), control);
 copy(path.join(root, 'src', 'renderer', 'desktop-serial.js'), 'desktop-serial.js');
@@ -65,7 +65,7 @@ copy(mod('three/build/three.min.js'), 'vendor/three.min.js');
 // ---- 454 Design (with its CAM engine; sql.js needs WebAssembly)
 let design = fs.readFileSync(SRC.design, 'utf8');
 design = swap(design, /<head>/i, '<head>\n' + csp(' \'wasm-unsafe-eval\''), 'Design\'s <head>');
-design = swap(design, '<script src="https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/opentype.min.js"></script>', '<script src="vendor/opentype.min.js"></script>', 'Design\'s opentype.js 1.3.4');
+design = swap(design, /<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/opentype\.js@1\.3\.4\/dist\/opentype\.min\.js"[^>]*><\/script>/, '<script src="vendor/opentype.min.js"></script>', 'Design\'s opentype.js 1.3.4');
 design = swap(design, "var SQLJS_BASE = 'https://cdn.jsdelivr.net/npm/sql.js@1.14.2/dist/';", "var SQLJS_BASE = 'vendor/sql.js/';", 'Design\'s sql.js 1.14.2');
 design = swap(design, "var FONT_CDN = 'https://cdn.jsdelivr.net/npm/@fontsource/';", "var FONT_CDN = 'vendor/fontsource/';", 'Design\'s font address');
 design = swap(design, "var WOOD_THREE_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';", "var WOOD_THREE_SRC = 'vendor/three.min.js';", 'Design\'s three.js r128 (Preview in wood)');

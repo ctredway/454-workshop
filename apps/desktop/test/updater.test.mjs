@@ -97,6 +97,11 @@ describe('checking and offering', () => {
     expect(r.asked.length).toBe(0);
     expect(r.au.calls).not.toContain('quitAndInstall');
   });
+  it('release notes that show code keep it as written', async () => {
+    const r = rig({ answers: [1] });
+    await r.u.checkNow(); r.au.emit('update-available', release('0.6.1', '<p>Type &amp;lt;b&amp;gt; &amp; press &lt;Enter&gt;</p>')); await settle();
+    expect(r.asked[0].detail).toContain('Type &lt;b&gt; & press <Enter>');
+  });
   it('checking by hand still asks, and Download there shows its progress in the header', async () => {
     const r = rig({ answers: [0] });
     await r.u.checkNow(); r.au.emit('update-available', release('0.6.1')); await settle();

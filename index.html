@@ -978,13 +978,13 @@ document.addEventListener('DOMContentLoaded', function(){
   setTimeout(browserCheck, 400);   // on its own: nothing else failing at startup can stop it
 });
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
 <script>
 'use strict';
 // 454 Control's version: shown in the header and the About window, and in the tooltip on its name.
 // The G-code parser, which used to live here, is packages/gcode/src/parser.cjs, shared with the
 // @454/gcode package.
-var CONTROL_VERSION = '0.42.0';
+var CONTROL_VERSION = '0.42.1';
 /* ============================================================
    THE G-CODE PARSER: the GRBL / Carbide Motion dialect
    Produces: segments (tessellated micro-moves), issues, tools
@@ -5527,7 +5527,8 @@ var JobBuilder = (function () {
       }
       // the file's own line: put back what it expects, if anything changed it, before the first line that could depend
       // on it (anything but the spindle and tool words, so a file's own M3 still follows its tool change directly)
-      var depends = !/^\s*((N\d+|M0*\d+|S\s*[\d.]+|T\s*\d+)\s*)*$/i.test(it.text || '');
+      // (M\d+, not M0*\d+: with two ways to read each M09, a line repeating it took seconds, doubling each time)
+      var depends = !/^\s*((N\d+|M\d+|S\s*[\d.]+|T\s*\d+)\s*)*$/i.test(it.text || '');
       if ((mmNow || afterChange) && depends && laterMove[i] !== undefined && (moves.test(it.text) || laterMove[i])){
         var back = [];
         if (u === 'in') back.push('G20');

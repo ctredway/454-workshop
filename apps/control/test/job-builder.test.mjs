@@ -185,3 +185,10 @@ test('start high is unchanged for files without a first tool change (old and new
   }
   for (const f of files) assert.deepEqual(startAt(f), old(movesOf(f)), f);
 });
+
+// ---- a strange file can't hang it ----
+test('a line repeating M09 is read at once (each one used to double the time)', () => {
+  const t = performance.now();
+  build(job('M3 S18000', 'M09'.repeat(60) + 'X', 'G1 X5 F300', 'M30'));
+  assert.ok(performance.now() - t < 500, 'took ' + Math.round(performance.now() - t) + ' ms');
+});

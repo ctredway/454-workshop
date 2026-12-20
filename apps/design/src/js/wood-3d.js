@@ -6,6 +6,8 @@
    without it, or without 3D graphics, the flat shaded picture is shown instead.
    woodMesh is a plain function of the simulation (tested on its own). */
 var WOOD_THREE_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+// What that file is: the browser won't run anything else in its place (change both together)
+var WOOD_THREE_SRI = 'sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu';
 var WOOD3D = null;                 // {renderer, scene, camera, mesh, board, orbit, host}
 
 // The lowest cell in point (i, j)'s patch of k by k cells.
@@ -129,6 +131,7 @@ function woodThree(cb){
   waiting.push(cb);
   if (waiting.length > 1) return;
   var s = document.createElement('script');
+  if (/^https:/.test(WOOD_THREE_SRC)){ s.integrity = WOOD_THREE_SRI; s.crossOrigin = 'anonymous'; }   // (the desktop app has its own copy)
   s.src = WOOD_THREE_SRC;
   s.onload = function (){ woodThree.waiting = null; waiting.forEach(function (f){ f(typeof THREE !== 'undefined'); }); };
   s.onerror = function (){ woodThree.failed = true; woodThree.waiting = null; waiting.forEach(function (f){ f(false); }); };

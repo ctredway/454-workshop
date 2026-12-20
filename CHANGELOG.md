@@ -850,6 +850,16 @@ into the PC; and with a long list, Cancel scrolled away.
 
 ## 454 Control
 
+### 0.42.1 — the 3D library is checked before it runs, and a strange file can't stall a job's preparation
+From going through GitHub's code-scanning alerts (2026-12-19).
+- **On the website, the 3D view's library (three.js, from cdnjs) carries its fingerprint**: if that server ever sent a
+  different file, the browser refuses it instead of running it in the page that drives the machine. The old G-code
+  inspector page too. The desktop app has its own copy and was never affected. Tests: cdn-scripts.test.mjs.
+- **A line repeating M09 many times** made preparing the job stall, twice as long for each repeat (1.8 s at 26). It's
+  read at once now. What Control adds to a job is the same.
+- `site/serve.js` (shows the built website on this computer) could give out files from a folder beside the website's
+  whose name starts the same, and a malformed address stopped it. Test: apps/gadgets/test/serve.test.mjs.
+
 ### 0.42.0 — Back to Jog from the BitZero panel
 Clint asked (2026-10-26): Probe… on the Jog & zero panel closed it, and after probing he had to open it again by hand,
 though he usually wasn't done jogging. Opened from there, the BitZero panel now has **← Back to Jog**, which returns to
@@ -1556,6 +1566,14 @@ The controller is the authority on the machine, so anything it reports is used r
 ---
 
 ## 454 Design
+
+### 0.175.2 — libraries are checked before they run, and a file of comments can't freeze an import
+From going through GitHub's code-scanning alerts (2026-12-19).
+- **On the website, the libraries Design loads from other servers carry their fingerprints** (opentype.js for text,
+  sql.js for tool libraries, three.js for Preview in wood): the browser won't run a file that isn't the one expected.
+  The fonts themselves and sql.js's WebAssembly part aren't checked this way. The desktop app has its own copies.
+- **A file starting with dozens of comments that isn't an SVG** froze Design when it was imported, twice as long for each
+  comment (3.4 s at 24). It's told from its first tag now, read once (`svgStarts` in svg-import.js).
 
 ### 0.175.1 — leads and ramps leave the tabs whole **(machine)**
 Found 2026-12-19, checking for Clint that a finishing pass leaves the tabs. On its own it does; with a lead it didn't.

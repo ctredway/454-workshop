@@ -145,6 +145,22 @@ function svgSubToEnt(sp, M){
   if (pts.some(function (p){ return p[2]; })) return {t: 'path', pts: pts, closed: closed};
   return {t: 'poly', pts: pts.map(function (p){ return [p[0], p[1]]; }), closed: closed};
 }
+// Is this text an SVG? Its first tag is <svg>, after any <?xml ...?>, comments and <!DOCTYPE ...>. Read along it
+// once: as one pattern, a file with two dozen comments and no <svg> took seconds, doubling with each comment.
+function svgStarts(text){
+  var i = 0, m;
+  for (;;){
+    while (i < text.length && /\s/.test(text[i])) i++;
+    var head = text.slice(i, i + 9), end = null;
+    if (head.slice(0, 4) === '<!--') end = '-->';
+    else if (/^<\?xml/i.test(head)) end = '?>';
+    else if (/^<!DOCTYPE/i.test(head)) end = '>';
+    else return /^<svg[\s>]/i.test(head);
+    m = text.indexOf(end, i + 4);
+    if (m < 0) return false;
+    i = m + end.length;
+  }
+}
 function svgExtract(text){
   var doc = new DOMParser().parseFromString(text, 'image/svg+xml');
   var root = doc.documentElement;

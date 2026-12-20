@@ -87,8 +87,10 @@ function createUpdater(deps) {
   function notesOf(info) {
     let n = info && info.releaseNotes;
     if (Array.isArray(n)) n = n.map((x) => x.note || '').join('\n');
-    n = String(n || '').replace(/<\/(p|li|h\d)>/gi, '\n').replace(/<li>/gi, '\u2022 ').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&')
-      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, '\u2019').replace(/\n{3,}/g, '\n\n').trim();
+    n = String(n || '').replace(/<\/(p|li|h\d)>/gi, '\n').replace(/<li>/gi, '\u2022 ').replace(/<[^>]+>/g, '')
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, '\u2019')
+      .replace(/&amp;/g, '&')   // last: "&amp;lt;" is the text "&lt;", not "<"
+      .replace(/\n{3,}/g, '\n\n').trim();
     return n.length > 600 ? n.slice(0, 600).replace(/\s+\S*$/, '') + '\u2026' : n;
   }
 

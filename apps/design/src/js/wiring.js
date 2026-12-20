@@ -506,7 +506,7 @@ function wire(){
     document.getElementById('impModal').hidden = false;
   }
   function vecRead(name, text){                     // {name, ex}, or throws saying why
-    if (/^\s*(<\?xml[\s\S]*?\?>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(text) || /\.svg$/i.test(name)){
+    if (svgStarts(text) || /\.svg$/i.test(name)){
       var sv = svgExtract(text);
       if (!sv.ents.length) throw new Error('No shapes in this SVG that 454 can use' + (Object.keys(sv.skipped).length ? ' (it has ' + Object.keys(sv.skipped).join(', ') + ', which aren\u2019t imported: convert text to paths first)' : '') + '.');
       return {name: name, ex: sv};

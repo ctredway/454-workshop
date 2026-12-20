@@ -171,3 +171,14 @@ test('adding: at X0 Y0, or where the file has them', () => {
   near(D.vecAdd(x, 1, 'file', null).bb.x0, 45, 1e-9, 'where the file has it');
   near(D.vecAdd(x, 25.4, 'file', null).bb.x0, 45 * 25.4, 1e-6, 'inches scaled to millimetres');
 });
+
+test('SVG: told from its first tag, after its header and comments; and a file of comments that isn\u2019t one is read at once', () => {
+  const doc = '<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">';
+  for (const t of ['<svg>', ' \r\n<svg width="1">', '\uFEFF<?xml version="1.0"?>\n<svg\n>', '<?xml version="1.0"?><!-- a > b --><!--c-->\n' + doc + '\n<!-- d --><svg >', '<!-- x -->\n'.repeat(200) + '<SVG>'])
+    assert.equal(D.svgStarts(t), true, t.slice(0, 60));
+  for (const t of ['', '<html><svg>', '<svgs>', '<!-- <svg> -->', '<!-- never ends <svg>', '{"a": "<svg>"}', '0\nSECTION'])
+    assert.equal(D.svgStarts(t), false, t.slice(0, 60));
+  const t0 = performance.now();
+  assert.equal(D.svgStarts('<!-- a -->\n'.repeat(5000) + '<html>'), false);
+  assert.ok(performance.now() - t0 < 1000, 'took ' + Math.round(performance.now() - t0) + ' ms');
+});

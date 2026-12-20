@@ -1480,7 +1480,7 @@
   </footer>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/opentype.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/opentype.min.js" integrity="sha384-3TaxGqyHrMuRIWY5Z5WHNIzgNRqGIUJE+mk6tm+g1wkm9Ux2kUyOLfy9AsNWXA6u" crossorigin="anonymous"></script>
 <!-- The CAM engine is optional: without it 454 Design works exactly as before. It's released as a
      beta and loads by default; ?cam=off turns it off in that browser (?cam turns it back on). -->
 <script>
@@ -1499,7 +1499,7 @@
 </script>
 <script>
 'use strict';
-var DESIGN_VERSION = '0.175.1'; // bump on every build — shown in the header
+var DESIGN_VERSION = '0.175.2'; // bump on every build — shown in the header
 /* ============================================================
    454 Design — geometry model
    Entities: {t:'line',x1,y1,x2,y2} {t:'circle',cx,cy,r}
@@ -11304,6 +11304,8 @@ function woodWire(){
    without it, or without 3D graphics, the flat shaded picture is shown instead.
    woodMesh is a plain function of the simulation (tested on its own). */
 var WOOD_THREE_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+// What that file is: the browser won't run anything else in its place (change both together)
+var WOOD_THREE_SRI = 'sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu';
 var WOOD3D = null;                 // {renderer, scene, camera, mesh, board, orbit, host}
 
 // The lowest cell in point (i, j)'s patch of k by k cells.
@@ -11427,6 +11429,7 @@ function woodThree(cb){
   waiting.push(cb);
   if (waiting.length > 1) return;
   var s = document.createElement('script');
+  if (/^https:/.test(WOOD_THREE_SRC)){ s.integrity = WOOD_THREE_SRI; s.crossOrigin = 'anonymous'; }   // (the desktop app has its own copy)
   s.src = WOOD_THREE_SRC;
   s.onload = function (){ woodThree.waiting = null; waiting.forEach(function (f){ f(typeof THREE !== 'undefined'); }); };
   s.onerror = function (){ woodThree.failed = true; woodThree.waiting = null; waiting.forEach(function (f){ f(false); }); };
@@ -12373,6 +12376,8 @@ function renderToolpathPanel(){
    ============================================================ */
 var TOOLLIB = null;                     // the library, once loaded
 var SQLJS_BASE = 'https://cdn.jsdelivr.net/npm/sql.js@1.14.2/dist/';
+// What that version's sql-wasm.js is: the browser won't run anything else in its place (change both together)
+var SQLJS_SRI = 'sha384-7Zym2PlgXfg8ap8cqJUwlZrLl+VEwt0NVbzYfhH28IWLnSpAgQOnSCY2+EXo5MtM';
 var TOOL_TYPES = {0:'Ball Nose', 1:'End Mill', 2:'Radiused End Mill', 3:'V-Bit', 4:'Engraving',
                   5:'Tapered Ball Nose', 6:'Drill', 8:'Form Tool', 9:'Diamond Drag'};
 var RATE_UNITS = {1:'mm/min', 4:'in/min'};     // the two codes in real libraries; others are shown as codes
@@ -12411,6 +12416,7 @@ function libLoadSql(){
   return new Promise(function(res, rej){
     if (window.initSqlJs) return res(window.initSqlJs);
     var sc = document.createElement('script');
+    if (/^https:/.test(SQLJS_BASE)){ sc.integrity = SQLJS_SRI; sc.crossOrigin = 'anonymous'; }   // (the desktop app has its own copy)
     sc.src = SQLJS_BASE + 'sql-wasm.js';
     sc.onload = function(){ window.initSqlJs ? res(window.initSqlJs) : rej(new Error('sql.js did not load')); };
     sc.onerror = function(){ rej(new Error('could not download the database reader')); };
@@ -14700,6 +14706,22 @@ function svgSubToEnt(sp, M){
   if (pts.length < 2) return null;
   if (pts.some(function (p){ return p[2]; })) return {t: 'path', pts: pts, closed: closed};
   return {t: 'poly', pts: pts.map(function (p){ return [p[0], p[1]]; }), closed: closed};
+}
+// Is this text an SVG? Its first tag is <svg>, after any <?xml ...?>, comments and <!DOCTYPE ...>. Read along it
+// once: as one pattern, a file with two dozen comments and no <svg> took seconds, doubling with each comment.
+function svgStarts(text){
+  var i = 0, m;
+  for (;;){
+    while (i < text.length && /\s/.test(text[i])) i++;
+    var head = text.slice(i, i + 9), end = null;
+    if (head.slice(0, 4) === '<!--') end = '-->';
+    else if (/^<\?xml/i.test(head)) end = '?>';
+    else if (/^<!DOCTYPE/i.test(head)) end = '>';
+    else return /^<svg[\s>]/i.test(head);
+    m = text.indexOf(end, i + 4);
+    if (m < 0) return false;
+    i = m + end.length;
+  }
 }
 function svgExtract(text){
   var doc = new DOMParser().parseFromString(text, 'image/svg+xml');
@@ -22460,7 +22482,7 @@ function wire(){
     document.getElementById('impModal').hidden = false;
   }
   function vecRead(name, text){                     // {name, ex}, or throws saying why
-    if (/^\s*(<\?xml[\s\S]*?\?>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(text) || /\.svg$/i.test(name)){
+    if (svgStarts(text) || /\.svg$/i.test(name)){
       var sv = svgExtract(text);
       if (!sv.ents.length) throw new Error('No shapes in this SVG that 454 can use' + (Object.keys(sv.skipped).length ? ' (it has ' + Object.keys(sv.skipped).join(', ') + ', which aren\u2019t imported: convert text to paths first)' : '') + '.');
       return {name: name, ex: sv};
