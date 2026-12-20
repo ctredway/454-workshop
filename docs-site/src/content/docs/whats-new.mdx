@@ -12,6 +12,17 @@ air-cut your next job before cutting material.
 The full record, in more detail than most people want, is the
 [change log on GitHub](https://github.com/ctredway/454-workshop/blob/main/CHANGELOG.md).
 
+## 0.7.0-beta.13
+
+Not released yet
+
+- **Tabs go in the middles of straight edges (cutting).** **Add**, and **Make toolpaths**, used to space tabs evenly round
+  the outline wherever that landed, sometimes right on a corner. Now a rectangle with 4 tabs gets one in the middle of
+  each side, and with 2, the middles of the long sides. Circles and curvy shapes are still spaced evenly round. Tabs you
+  have already placed don't move.
+- **A cut with leads starts between two tabs (cutting),** not on top of one. A toolpath with leads may start in a new
+  place when it's recalculated: air-cut it first.
+
 ## 0.7.0-beta.12
 
 20 December 2026
