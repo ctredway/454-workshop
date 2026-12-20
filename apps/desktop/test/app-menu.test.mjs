@@ -24,7 +24,19 @@ describe('the menu bar', () => {
   });
   it('File, in 454 Design: a drawing’s actions, then Job setup and Settings, then Close and Exit', () => {
     expect(labels(sub(build('design').menu, 'File'))).toEqual(['New', 'New from template…', 'Open…', 'Open recent', 'Import…', 'Save', 'Save As…', 'Recover last drawing', '-',
-      'Export DXF…', 'Export SVG…', 'Save G-code…', '-', 'Job setup…', 'Settings…', '-', 'Close window', 'Exit']);
+      'Export DXF…', 'Export SVG…', 'Save G-code…', '-', 'Job setup…', 'Settings…', 'AI access', '-', 'Close window', 'Exit']);
+  });
+  it('AI access, in 454 Design’s File menu only: ticked when it’s on, and Set up Claude', () => {
+    const did = [], act = { aiToggle: () => did.push('toggle'), aiSetup: () => did.push('setup') };
+    for (const ai of [false, true]) {
+      const items = item(menuTemplate({ kind: 'design', act, ai }), 'File', 'AI access').submenu;
+      expect(labels(items)).toEqual(['Let an AI read my drawing', 'Set up Claude…']);
+      expect(items[0].checked).toBe(ai);
+      items.forEach((i) => i.click());
+    }
+    expect(did).toEqual(['toggle', 'setup', 'toggle', 'setup']);
+    expect(item(menuTemplate({ kind: 'design', act }), 'File', 'AI access').submenu[0].checked).toBe(false);
+    expect(item(menuTemplate({ kind: 'control', act, ai: true }), 'File', 'AI access')).toBeUndefined();
   });
   it('File, in 454 Control: Open G-code file, Settings, Close and Exit', () => {
     expect(labels(sub(build('control').menu, 'File'))).toEqual(['Open G-code file…', '-', 'Settings…', '-', 'Close window', 'Exit']);

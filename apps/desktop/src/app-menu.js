@@ -12,6 +12,7 @@
 //   updates   the update items, from main.js (none in a copy that can't update)
 //   recent    454 Design's recent files, newest first: [{path, name, dir}] (design-files.js)
 //             act.openRecent(path) opens one; act.clearRecent() empties the list
+//   ai        whether an AI may read the drawing; act.aiToggle() changes it, act.aiSetup() says how to connect one
 'use strict';
 
 // A recent file's line in the menu: its name, then the folder it's in (the end of it, if it's long). An & is
@@ -20,7 +21,7 @@ function recentLabel(r) {
   const dir = r.dir && r.dir.length > 46 ? '…' + r.dir.slice(-45) : (r.dir || '');
   return (r.name + (dir ? '   (' + dir + ')' : '')).replace(/&/g, '&&');
 }
-function menuTemplate({ kind, act, updates = [], recent = [], startWith = 'design' }) {
+function menuTemplate({ kind, act, updates = [], recent = [], startWith = 'design', ai = false }) {
   // An action the page also has a key for. The key is shown, not taken: the page's own handler does the work,
   // so the menu and the key do one thing, and neither works while one of the page's dialogs has the screen.
   const page = (label, name, key) => Object.assign({ label, click: () => act.page(name) }, key ? { accelerator: key, registerAccelerator: false } : {});
@@ -49,6 +50,11 @@ function menuTemplate({ kind, act, updates = [], recent = [], startWith = 'desig
     sep,
     page('Job setup…', 'jobSetup'),
     page('Settings…', 'settings'),
+    // an AI on this computer reading the drawing (src/ai/ai-access.js): off until it's ticked
+    { label: 'AI access', submenu: [
+      { label: 'Let an AI read my drawing', type: 'checkbox', checked: ai, click: () => act.aiToggle() },
+      { label: 'Set up Claude…', click: () => act.aiSetup() },
+    ] },
     sep,
     ...fileEnd,
   ] : kind === 'control' ? [

@@ -18,6 +18,7 @@
     <div class="sub" id="verSub">precision 2D sketcher</div>
     <div id="docState"><span id="docName">Untitled drawing</span><span id="docDirty"></span></div>
     <div class="spacer"></div>
+    <button id="aiBadge" type="button" hidden title="An AI on this computer can read this drawing. It can’t change it. Click to turn that off.">AI can read this drawing</button>
     <button id="updateBadge" type="button" hidden></button>
     <button id="helpBtn" class="hdrIcon" title="Help — search the guides without leaving 454 Design (F1)" aria-label="Help"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6.8"/><path d="M6.9 7.1a2.2 2.2 0 1 1 3.3 1.9c-.8.5-1.2.9-1.2 1.7M9 12.9v.2"/></svg></button>
     <a id="openDocs" class="hdrIcon" href="docs/index.html" target="_blank" rel="noopener" title="Docs — guides and reference, in a new tab" aria-label="Docs"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3.5h4.5A1.8 1.8 0 0 1 9 5v9a1.5 1.5 0 0 0-1.5-1.1H3z"/><path d="M15 3.5h-4.5A1.8 1.8 0 0 0 9 5v9a1.5 1.5 0 0 1 1.5-1.1H15z"/></svg></a>
@@ -839,6 +840,7 @@
 @@include js/tool-panel.js
 @@include js/panel-wiring.js
 @@include js/wiring.js
+@@include js/ai-read.js
 </script>
 <!-- the desktop app's update notice (only in the app: in a browser it shows nothing) -->
 <script>

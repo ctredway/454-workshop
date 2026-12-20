@@ -32,6 +32,12 @@ contextBridge.exposeInMainWorld('desktop454', {
     noteRecent: (p) => ipcRenderer.invoke('files:noteRecent', String(p)),            // a project opened another way (dropped)
     pathOf: (file) => { try { return webUtils.getPathForFile(file) || ''; } catch (e) { return ''; } },
   },
+  // whether an AI may read the drawing (src/ai/ai-access.js): Design's header says so, and its notice turns it off
+  ai: {
+    view: () => ipcRenderer.invoke('ai:view'),
+    off: () => ipcRenderer.invoke('ai:off'),
+    onChange: (f) => { ipcRenderer.on('ai:view', (_e, on) => { try { f(on === true); } catch (err) { console.error(err); } }); },
+  },
   platform: process.platform,
   autopick: process.env.P454_AUTOPICK === '1',       // tests: choose the first port without asking
 });

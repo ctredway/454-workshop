@@ -719,3 +719,6 @@
   #tpSheetBar select,#tpSheetBar input{flex:1;min-width:0}
   #tpSheetBar [hidden]{display:none}                  /* the buttons' own display would override [hidden] too */
   #tpSheetBar[hidden]{display:none}                   /* its own rule: an inline display would override [hidden] */
+/* the header's notice while an AI may read the drawing (ai-read.js) */
+#aiBadge{white-space:nowrap;font-size:13px;font-weight:600;padding:5px 10px;border-radius:5px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+#aiBadge[hidden]{display:none}

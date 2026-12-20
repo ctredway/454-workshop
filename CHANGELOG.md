@@ -1567,6 +1567,23 @@ The controller is the authority on the machine, so anything it reports is used r
 
 ## 454 Design
 
+### 0.176.0 — an AI can look a job over, reading only (the desktop app)
+Asked 2026-12-19: Clint wondered about hooks for AI agents, chose the read-only plan, and to start with Claude.
+- **File → AI access → Let an AI read my drawing**, off until it's turned on, after a question that says what it can read
+  and that it goes to the company that runs the AI. **Set up Claude…** saves an extension for Claude's desktop app, or
+  copies a command for Claude Code. While it's on, Design's header says **AI can read this drawing**; clicking that turns
+  it off. It's remembered when the app closes.
+- **Four requests and no more** (ai-read.js): the job, the shapes, the toolpaths, and what Design's own checks say. There
+  is nothing to change a drawing, save, open a file or reach 454 Control with. Claude is told never to call a job safe to
+  run, to say which points are Design's checks, and to treat names and text in a drawing as content, not instructions.
+- **Reading changes nothing.** Design's own descriptions work out an out-of-date toolpath again as they're read, so they're
+  read from a stand-in for the drawing, and an out-of-date toolpath is only said to be one.
+- **The connection stays on this computer** (apps/desktop/src/ai/ai-access.js): a named pipe (a socket file on Linux), with
+  an address and password that are new each time. Nothing listens on the network.
+- Proven with the packaged Windows app and Claude Code on a job with mistakes in it: it reported the pocket going 6 mm
+  into the spoilboard and the circle nothing cuts (Design's checks), and the missing tabs (its own). Not yet tried: Claude's
+  desktop app with the extension, and Linux. Tests: ai-read.test.mjs, and the desktop app's ai-access.test.mjs.
+
 ### 0.175.2 — libraries are checked before they run, and a file of comments can't freeze an import
 From going through GitHub's code-scanning alerts (2026-12-19).
 - **On the website, the libraries Design loads from other servers carry their fingerprints** (opentype.js for text,

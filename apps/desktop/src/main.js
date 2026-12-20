@@ -3,7 +3,7 @@
 // fetch their bundled files (fonts, the tool-database reader) and gives both one shared home for saved
 // data, so Design sees Control's work area and both share the tool library.
 'use strict';
-const { app, BrowserWindow, utilityProcess, MessageChannelMain, dialog, Menu, shell, protocol, net, ipcMain, powerSaveBlocker } = require('electron');
+const { app, BrowserWindow, utilityProcess, MessageChannelMain, dialog, Menu, shell, protocol, net, ipcMain, powerSaveBlocker, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -251,6 +251,57 @@ ipcMain.handle('updates:do', async (e, action) => {
   if (action === 'restart') return updater.restart();                          // refused while the machine is busy
   return { ok: false };
 });
+// ---- an AI reading the drawing (src/ai/ai-access.js): File > AI access, off until it's turned on
+let aiAccess = null;
+function ai() {
+  if (aiAccess) return aiAccess;
+  const dir = app.getPath('userData');
+  aiAccess = require('./ai/ai-access').createAiAccess({
+    net: require('net'), fs, crypto: require('crypto'), file: path.join(dir, 'ai-access.json'),
+    address: (id) => (process.platform === 'win32' ? '\\\\.\\pipe\\454-workshop-' + id : path.join(dir, 'ai-' + id + '.sock')),
+    // Design's page answers, from its own short list (apps/design/src/js/ai-read.js); nothing else is ever run there
+    read: (what) => {
+      if (!design || design.isDestroyed()) throw new Error('its window is closed. Ask the user to open it (Window, 454 Design).');
+      return Promise.race([design.webContents.executeJavaScript('aiRead(' + JSON.stringify(what) + ')'),
+        new Promise((res, rej) => setTimeout(() => rej(new Error('it took too long. It may be busy working out a toolpath.')), 30000))]);
+    },
+    onChange: (on) => { Menu.setApplicationMenu(menu()); if (design && !design.isDestroyed()) design.webContents.send('ai:view', on); },
+    log: (m) => console.log('[ai] ' + m),
+  });
+  return aiAccess;
+}
+async function aiToggle() {
+  if (ai().on) { await ai().set(false); return; }
+  const yes = await askUser({ type: 'question', buttons: ['Let it read', 'Cancel'], defaultId: 1, cancelId: 1, noLink: true, title: 'AI access',
+    message: 'Let an AI on this computer read your drawing?',
+    detail: 'An AI you’ve connected, such as Claude, will be able to read the drawing that’s open in 454 Design: its shapes, toolpaths and warnings. It can’t change anything, and it can’t reach 454 Control or the machine.\n\n' +
+            'What it reads is sent to the company that runs the AI.\n\nAn AI can be wrong. Don’t take its word that a job is safe to run: use Preview in wood, and cut it in the air first.\n\nIt stays on until you turn it off. Design’s header shows when it’s on.' });
+  if (yes !== 0) { Menu.setApplicationMenu(menu()); return; }              // (puts the menu's tick back)
+  if (!(await ai().set(true))) await askUser({ type: 'warning', buttons: ['OK'], title: 'AI access', message: 'AI access couldn’t be turned on.', detail: 'The connection for it couldn’t be opened on this computer. Restart 454 Workshop and try again.' });
+}
+async function aiSetup() {
+  const pick = await askUser({ type: 'info', buttons: ['Save the Claude extension…', 'Copy for Claude Code', 'Close'], defaultId: 0, cancelId: 2, noLink: true, title: 'Set up Claude',
+    message: 'Connect Claude to 454 Design (once on each computer)',
+    detail: 'Claude’s desktop app: save the extension, then double-click the saved file. Claude opens and asks to install it.\n\n' +
+            'Claude Code: copy the command, then paste it into a terminal. It needs Node.js.\n\n' +
+            'Then tick File → AI access → Let an AI read my drawing, open a drawing, and ask Claude something like “Look over the job I have open in 454 Design. Is anything wrong with it?”' });
+  const failed = (message, e) => askUser({ type: 'warning', buttons: ['OK'], title: 'Set up Claude', message, detail: e.message });
+  if (pick === 0) {
+    const opts = { title: 'Save the Claude extension', defaultPath: path.join(app.getPath('downloads'), '454-workshop.mcpb'), filters: [{ name: 'Claude extension', extensions: ['mcpb'] }] };
+    const r = design && !design.isDestroyed() ? await dialog.showSaveDialog(design, opts) : await dialog.showSaveDialog(opts);
+    if (r.canceled || !r.filePath) return;
+    try { fs.writeFileSync(r.filePath, fs.readFileSync(path.join(APP_DIR, 'ai', '454-workshop.mcpb'))); shell.showItemInFolder(r.filePath); }
+    catch (e) { await failed('The extension couldn’t be saved there.', e); }
+  } else if (pick === 1) {
+    // a copy of the helper where Claude Code can run it: what's inside the app's own package, only the app can read
+    const helper = path.join(app.getPath('userData'), 'claude-helper.js');
+    try { fs.writeFileSync(helper, fs.readFileSync(path.join(APP_DIR, 'ai', 'claude-helper.js'))); clipboard.writeText('claude mcp add --scope user 454-workshop -- node "' + helper + '"'); }
+    catch (e) { await failed('The command couldn’t be made.', e); }
+  }
+}
+ipcMain.handle('ai:view', (e) => fromAppPage(e) && ai().on);
+ipcMain.handle('ai:off', async (e) => { if (fromAppPage(e)) await ai().set(false); return ai().on; });
+
 function updateMenu() {
   if (!updater) return [];
   const s = updater.settings, st = updater.state, ok = updater.installable.ok;
@@ -276,7 +327,8 @@ function menu() {
   const focused = () => BrowserWindow.getFocusedWindow();
   const front = focused();
   const kind = front && !front.isDestroyed() ? (front === design ? 'design' : front === control ? 'control' : windowKind(front.webContents.getURL())) : 'other';
-  return Menu.buildFromTemplate(menuTemplate({ kind, updates: updateMenu(), recent: kind === 'design' ? files().recent() : [], startWith: startWith().app, act: {
+  return Menu.buildFromTemplate(menuTemplate({ kind, updates: updateMenu(), recent: kind === 'design' ? files().recent() : [], startWith: startWith().app, ai: !!aiAccess && aiAccess.on, act: {
+    aiToggle, aiSetup,
     // the page does it, through its own menuDo: the same thing its button or its keys do
     // An Edit item with the focus in a text box comes back 'text': the box's own cut, copy, paste, delete or select all
     page: (name) => { const w = focused(); if (w && !w.isDestroyed()) w.webContents.executeJavaScript('typeof menuDo === "function" && menuDo(' + JSON.stringify(name) + ')', true)
@@ -368,6 +420,7 @@ app.whenReady().then(() => {
     everyMs: Number(process.env.P454_AWAKE_EVERY_MS) || 10000,
     log: (m) => { console.log('[awake] ' + m); if (process.env.P454_AWAKE_LOG) fs.appendFileSync(process.env.P454_AWAKE_LOG, m + '\n'); },
   });
+  ai().restore();                                  // as it was left: off unless it was turned on
   const testing = testHook();                      // starts any test jobs: call it once
   if (!testing || process.env.P454_UPDATE_FEED) setupUpdates();
   // the one chosen for this computer (Window → Open at start; Design until one is), the other from the menu or its header button
@@ -378,4 +431,5 @@ app.whenReady().then(() => {
   }, 4000);
 });
 app.on('before-quit', () => { app.isQuitting = true; });
+app.on('will-quit', () => { if (aiAccess) aiAccess.quit(); });
 app.on('window-all-closed', () => { if (machine) machine.kill(); app.quit(); });

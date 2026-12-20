@@ -129,6 +129,11 @@ without a published release looks to them like a newest release with nothing in 
   it folds to its tabs. A new toolbar button goes in `PANEL_BTNS`, a section of `RIBBON_TABS` and `RIBBON_NAMES` (move.js),
   and its section's help row in `HELP_ICONS`; `ribbon.test.mjs` checks every button is there once. Layers are a tab of the
   right-hand panel, beside Toolpaths (`rightTab`).
+- **An AI may read the drawing, never change it** (Clint, 2026-12-19; Claude first): `aiRead` in Design's `ai-read.js` has four
+  requests, answered by `apps/desktop/src/ai/ai-access.js` over a named pipe to `claude-helper.js`, which Claude runs (the
+  `.mcpb` extension, `scripts/make-extension.js`). Off until File > AI access turns it on. Nothing in it may change a drawing,
+  work out a toolpath, or reach 454 Control: adding anything that does is Clint's decision. Next, if he keeps using it: a
+  picture of the drawing, and the docs.
 - **Nothing interrupts a job.** A new version shows as a notice in Control's and Design's headers
   (`apps/desktop/src/renderer/update-badge.js`), never a window; **Restart to update** is refused while
   454 Control's `machineBusy()` is true. The menu's Check for updates… asks in windows, which wait for it.

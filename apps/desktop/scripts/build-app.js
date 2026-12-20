@@ -97,6 +97,11 @@ if (/__[A-Z]+__/.test(about)) throw new Error('build-app: the About page has an 
 fs.writeFileSync(path.join(out, 'about.html'), about);
 copy(path.join(root, 'build', 'logo.svg'), 'about-logo.svg');
 
+// ---- the Claude extension, and the helper in it on its own for Claude Code (File > AI access > Set up Claude)
+const ext = require('./make-extension');
+ext.makeExtension(path.join(out, 'ai', '454-workshop.mcpb'), pkg.version);
+fs.writeFileSync(path.join(out, 'ai', 'claude-helper.js'), ext.helper(pkg.version));
+
 // ---- the docs, shared by both
 // The docs: the Starlight site (docs-site/, beside apps/ in the repository), built now so it's current.
 // Without it (not installed: npm ci --prefix docs-site), the older hand-written pages.
